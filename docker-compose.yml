@@ -1,7 +1,45 @@
 services:
+  mysql:
+    image: mysql:8.4
+    container_name: dp-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: playground
+      MYSQL_USER: playground
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./server/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    image: haechanlovelove/docker-playground-api:latest
+    container_name: dp-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_USER: playground
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: playground
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+
   web:
     image: haechanlovelove/docker-playground:latest
     container_name: docker-playground
     restart: unless-stopped
+    depends_on:
+      - api
     ports:
-      - "80:80"
+      - "8080:80"
+
+volumes:
+  mysql_data:

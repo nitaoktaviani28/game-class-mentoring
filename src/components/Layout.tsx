@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { isSupabaseConfigured } from '../lib/supabase'
 import { initials } from '../lib/format'
 import { Loading, Logo } from './ui'
 
@@ -66,10 +65,9 @@ export function Shell({ admin = false }: { admin?: boolean }) {
 
 /** Gate: requires sign-in; optionally requires admin. Authorization here is UX only; RLS is the real enforcement. */
 export function RequireAuth({ role }: { role?: 'admin' }) {
-  const { session, profile, loading } = useAuth()
-  if (!isSupabaseConfigured) return <Navigate to="/login" replace />
-  if (loading || (session && !profile)) return <Loading />
-  if (!session) return <Navigate to="/login" replace />
+  const { profile, loading } = useAuth()
+  if (loading) return <Loading />
+  if (!profile) return <Navigate to="/login" replace />
   if (role === 'admin' && profile?.role !== 'admin') return <Navigate to="/" replace />
   return <Shell admin={role === 'admin'} />
 }

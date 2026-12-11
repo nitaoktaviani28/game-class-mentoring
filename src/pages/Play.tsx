@@ -7,7 +7,6 @@ import { fmtDuration } from '../lib/format'
 import type { Game, MemoryResult } from '../lib/types'
 import { useAsync } from '../lib/useAsync'
 import { MemoryMatch } from '../games/memory/MemoryMatch'
-import { DOCKER_PAIRS } from '../games/memory/seed'
 import { DIFFICULTIES } from '../games/memory/scoring'
 
 export default function Play() {
@@ -19,13 +18,8 @@ export default function Play() {
   return <GameStage game={game} />
 }
 
-/** Unauthenticated, non-persisted route for trying the game before a backend exists. */
-export function Preview() {
-  const game = { title: 'Docker Memory Match', description: 'Preview mode', type: 'memory_match', status: 'available', duration_min: 5, difficulty: 'Beginner', config: { pairs: DOCKER_PAIRS } } as unknown as Game
-  return <div className="max-w-6xl mx-auto px-4 py-8"><GameStage game={game} preview /></div>
-}
-
-function GameStage({ game, preview = false }: { game: Game; preview?: boolean }) {
+function GameStage({ game }: { game: Game }) {
+  const preview = false
   const { profile } = useAuth()
   const [result, setResult] = useState<MemoryResult | null>(null)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -48,7 +42,10 @@ function GameStage({ game, preview = false }: { game: Game; preview?: boolean })
   async function persist(r: MemoryResult) {
     if (preview || !sessionId.current) return
     setSaveState('saving')
-    try { await api.finishMemorySession(sessionId.current, r); setSaveState('saved') }
+    try {
+      const saved = await api.finishMemorySession(sessionId.current, r)
+      setResult((cur) => (cur ? { ...cur, score: saved.score } : cur)); setSaveState('saved')
+    }
     catch (e) { setSaveErr((e as Error).message); setSaveState('error') }
   }
   function onComplete(r: MemoryResult) { setResult(r); void persist(r) }

@@ -1,76 +1,50 @@
-import { supabase } from './supabase'
 import type { Game, GameAnswer, GameSession, MemoryResult, Profile, Topic } from './types'
 
-function check<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message)
-  return res.data as T
+const TOKEN_KEY = 'dp_token'
+export const tokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
 }
 
-const SESSION_SELECT = '*, games(title,type), profiles(full_name,email), topics(name)'
+async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const token = tokenStore.get()
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? `Request failed (${res.status})`)
+  return data as T
+}
 
 export const api = {
-  async listGames() {
-    return check(await supabase.from('games').select('*, topics(name,slug)').order('sort_order')) as Game[]
-  },
-  async getGame(slug: string) {
-    return check(await supabase.from('games').select('*, topics(name,slug)').eq('slug', slug).maybeSingle()) as Game | null
-  },
-  async listTopics() {
-    return check(await supabase.from('topics').select('*').order('name')) as Topic[]
-  },
-  async createTopic(name: string, description: string) {
-    const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-    return check(await supabase.from('topics').insert({ name, slug, description }).select().single()) as Topic
-  },
-  async saveGame(g: Partial<Game> & { id?: string }) {
-    const { topics: _t, ...row } = g
-    void _t
-    if (g.id) return check(await supabase.from('games').update(row).eq('id', g.id).select().single()) as Game
-    return check(await supabase.from('games').insert(row).select().single()) as Game
+  register: (full_name: string, email: string, password: string) => req<{ token: string; profile: Profile }>('POST', '/auth/register', { full_name, email, password }),
+  login: (email: string, password: string) => req<{ token: string; profile: Profile }>('POST', '/auth/login', { email, password }),
+  me: () => req<Profile>('GET', '/me'),
+
+  listGames: () => req<Game[]>('GET', '/games'),
+  getGame: (slug: string) => req<Game | null>('GET', `/games/${encodeURIComponent(slug)}`),
+  listTopics: () => req<Topic[]>('GET', '/topics'),
+  createTopic: (name: string, description: string) => req<Topic>('POST', '/topics', { name, description }),
+  saveGame(g: Partial<Game> & { id?: string }) {
+    return g.id ? req<Game>('PUT', `/games/${g.id}`, g) : req<Game>('POST', '/games', g)
   },
 
-  /** Participant: own sessions only (also enforced by RLS). */
-  async mySessions(userId: string) {
-    return check(
-      await supabase.from('game_sessions').select(SESSION_SELECT).eq('user_id', userId).order('started_at', { ascending: false }).limit(200),
-    ) as GameSession[]
-  },
-  /** Admin: all sessions (RLS returns only own rows for non-admins). */
-  async allSessions() {
-    return check(await supabase.from('game_sessions').select(SESSION_SELECT).order('started_at', { ascending: false }).limit(1000)) as GameSession[]
-  },
-  async getSession(id: string) {
-    return check(await supabase.from('game_sessions').select(SESSION_SELECT).eq('id', id).maybeSingle()) as GameSession | null
-  },
-  async sessionAnswers(id: string) {
-    return check(await supabase.from('game_answers').select('*').eq('session_id', id).order('created_at')) as GameAnswer[]
-  },
-  async listProfiles() {
-    return check(await supabase.from('profiles').select('*').order('created_at', { ascending: false })) as Profile[]
-  },
+  /** Participant: own sessions only (enforced by the API). */
+  mySessions: (_userId?: string) => req<GameSession[]>('GET', '/sessions/mine'),
+  /** Admin only. */
+  allSessions: () => req<GameSession[]>('GET', '/sessions'),
+  getSession: (id: string) => req<GameSession | null>('GET', `/sessions/${id}`),
+  sessionAnswers: (id: string) => req<GameAnswer[]>('GET', `/sessions/${id}/answers`),
+  listProfiles: () => req<Profile[]>('GET', '/profiles'),
 
-  async startSession(userId: string, game: Game, difficulty: string) {
-    return check(
-      await supabase.from('game_sessions').insert({ user_id: userId, game_id: game.id, topic_id: game.topic_id, difficulty }).select().single(),
-    ) as GameSession
-  },
-  async finishMemorySession(sessionId: string, r: MemoryResult) {
-    const upd = await supabase.from('game_sessions').update({
-      status: 'completed', completed_at: new Date().toISOString(), duration_seconds: r.durationSeconds,
-      score: r.score, correct_count: r.correct, incorrect_count: r.incorrect, moves: r.moves,
-      details: { pairs_total: r.pairs, pairs_completed: r.correct, difficulty: r.difficulty },
-    }).eq('id', sessionId)
-    if (upd.error) throw new Error(upd.error.message)
-    const rows = r.attempts.map((a) => ({ session_id: sessionId, answer: { a: a.a, b: a.b }, is_correct: a.correct }))
-    if (rows.length) {
-      const ins = await supabase.from('game_answers').insert(rows)
-      if (ins.error) throw new Error(ins.error.message)
-    }
-  },
+  startSession: (_userId: string, game: Game, difficulty: string) => req<GameSession>('POST', '/sessions', { game_id: game.id, difficulty }),
+  /** The server recomputes the score and returns the saved session. */
+  finishMemorySession: (sessionId: string, r: MemoryResult) =>
+    req<GameSession>('POST', `/sessions/${sessionId}/finish`, { durationSeconds: r.durationSeconds, attempts: r.attempts }),
   async abandonSession(sessionId: string, r: Partial<MemoryResult>) {
-    await supabase.from('game_sessions').update({
-      status: 'abandoned', completed_at: new Date().toISOString(), duration_seconds: r.durationSeconds ?? null,
-      correct_count: r.correct ?? 0, incorrect_count: r.incorrect ?? 0, moves: r.moves ?? 0,
-    }).eq('id', sessionId)
+    await req('POST', `/sessions/${sessionId}/abandon`, r).catch(() => undefined)
   },
 }
