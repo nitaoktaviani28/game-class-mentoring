@@ -18,7 +18,7 @@ export default function Play() {
   const { data: game, loading, error, reload } = useAsync(() => api.getGame(slug!), [slug])
   if (loading) return <Loading />
   if (error) return <ErrorState message={error} onRetry={reload} />
-  if (!game) return <EmptyState title="Game not found" action={<Link to="/games" className="text-brand-600 underline">Back to games</Link>} />
+  if (!game) return <EmptyState title="Game tidak ditemukan" action={<Link to="/games" className="text-brand-600 underline">Kembali ke game</Link>} />
   return <GameStage game={game} />
 }
 
@@ -34,7 +34,7 @@ function GameStage({ game }: { game: Game }) {
   const retry = useRef<(() => Promise<void>) | null>(null)
 
   if (game.status !== 'available' || !PLAYABLE.includes(game.type)) {
-    return <EmptyState title={`${game.title} is coming soon`} body="This game isn't playable yet. Check back after your instructor enables it." action={<Link to="/games" className="text-brand-600 underline text-sm">Back to games</Link>} />
+    return <EmptyState title={`${game.title} segera hadir`} body="Game ini belum bisa dimainkan. Cek lagi setelah instrukturmu mengaktifkannya." action={<Link to="/games" className="text-brand-600 underline text-sm">Kembali ke game</Link>} />
   }
 
   async function startSession(difficulty?: string) {
@@ -53,8 +53,8 @@ function GameStage({ game }: { game: Game }) {
   function completeMemory(r: MemoryResult) {
     const d = DIFFICULTIES[r.difficulty]
     setOutcome({
-      badge: `Completed · ${d.label}`, score: r.score,
-      stats: [['Time', fmtDuration(r.durationSeconds)], ['Moves', r.moves], ['Misses', r.incorrect], ['Accuracy', `${Math.round((r.correct / Math.max(1, r.moves)) * 100)}%`]],
+      badge: `Selesai · ${d.label}`, score: r.score,
+      stats: [['Waktu', fmtDuration(r.durationSeconds)], ['Langkah', r.moves], ['Salah', r.incorrect], ['Akurasi', `${Math.round((r.correct / Math.max(1, r.moves)) * 100)}%`]],
     })
     void persist(async () => {
       const saved = await api.finishMemorySession(sessionId.current!, r)
@@ -64,8 +64,8 @@ function GameStage({ game }: { game: Game }) {
 
   function completeMissing(s: MissingSummary) {
     setOutcome({
-      badge: 'Completed', score: s.score,
-      stats: [['Time', fmtDuration(s.durationSeconds)], ['Correct', s.correct], ['Missed', s.incorrect], ['Accuracy', `${Math.round((s.correct / Math.max(1, s.correct + s.incorrect)) * 100)}%`]],
+      badge: 'Selesai', score: s.score,
+      stats: [['Waktu', fmtDuration(s.durationSeconds)], ['Benar', s.correct], ['Salah', s.incorrect], ['Akurasi', `${Math.round((s.correct / Math.max(1, s.correct + s.incorrect)) * 100)}%`]],
     })
     void persist(async () => { await api.completeSession(sessionId.current!) })
   }
@@ -74,9 +74,9 @@ function GameStage({ game }: { game: Game }) {
     return (
       <div className="card max-w-xl mx-auto p-6 sm:p-8 text-center">
         <Badge tone="ok">{outcome.badge}</Badge>
-        <h2 className="mt-3 text-2xl font-semibold">Nice work!</h2>
+        <h2 className="mt-3 text-2xl font-semibold">Kerja bagus!</h2>
         <div className="mt-5 text-5xl font-semibold tabular-nums text-brand-600">{outcome.score}</div>
-        <div className="text-sm text-ink-mute">points</div>
+        <div className="text-sm text-ink-mute">poin</div>
         <dl className="mt-6 grid grid-cols-4 gap-2 text-center">
           {outcome.stats.map(([k, v]) => (
             <div key={k} className="rounded-lg bg-canvas border border-line py-3">
@@ -85,13 +85,13 @@ function GameStage({ game }: { game: Game }) {
           ))}
         </dl>
         <div className="mt-5 text-sm min-h-5" aria-live="polite">
-          {saveState === 'saving' ? <span className="text-ink-mute">Saving result…</span> :
-            saveState === 'saved' ? <span className="text-ok-700">Result saved to your history.</span> :
-            saveState === 'error' ? <span className="text-bad-700">Could not save: {saveErr} <button className="underline" onClick={() => retry.current && persist(retry.current)}>Retry</button></span> : null}
+          {saveState === 'saving' ? <span className="text-ink-mute">Menyimpan hasil…</span> :
+            saveState === 'saved' ? <span className="text-ok-700">Hasil tersimpan di riwayatmu.</span> :
+            saveState === 'error' ? <span className="text-bad-700">Gagal menyimpan: {saveErr} <button className="underline" onClick={() => retry.current && persist(retry.current)}>Coba lagi</button></span> : null}
         </div>
         <div className="mt-6 flex flex-col sm:flex-row gap-2 justify-center">
-          <Button onClick={() => { setOutcome(null); setSaveState('idle'); setRound(round + 1) }}>Play again</Button>
-          <Link to="/games" className="h-10 px-4 inline-flex items-center justify-center rounded-lg border border-line-strong text-sm font-medium hover:bg-canvas">Back to games</Link>
+          <Button onClick={() => { setOutcome(null); setSaveState('idle'); setRound(round + 1) }}>Main lagi</Button>
+          <Link to="/games" className="h-10 px-4 inline-flex items-center justify-center rounded-lg border border-line-strong text-sm font-medium hover:bg-canvas">Kembali ke game</Link>
         </div>
       </div>
     )
@@ -100,7 +100,7 @@ function GameStage({ game }: { game: Game }) {
   return (
     <>
       <div className="mb-6 max-w-3xl mx-auto">
-        <Crumbs items={[{ label: 'Games', to: '/games' }, { label: game.title }]} />
+        <Crumbs items={[{ label: 'Game', to: '/games' }, { label: game.title }]} />
         <div className="flex items-center gap-4">
           <GameArt type={game.type} className="hidden sm:block w-28 h-16 rounded-lg border border-line shrink-0" />
           <div>
@@ -120,7 +120,7 @@ function MemoryStage({ game, onStart, onComplete, onAbandon }: {
   game: Game; onStart: (d: string) => Promise<void>; onComplete: (r: MemoryResult) => void; onAbandon: (p: Partial<MemoryResult>) => void
 }) {
   const pairs = game.config.pairs ?? []
-  if (pairs.length < 4) return <EmptyState title="Not enough content" body="This game needs at least 4 pairs. An instructor can add more in the game editor." />
+  if (pairs.length < 4) return <EmptyState title="Konten belum cukup" body="Game ini butuh minimal 4 pasangan. Instruktur dapat menambahkannya di editor game." />
   return <MemoryMatch pairs={pairs} onStart={onStart} onComplete={onComplete} onAbandon={onAbandon} />
 }
 
@@ -130,7 +130,7 @@ function MissingStage({ game, onStart, onComplete, onAbandon, sessionId }: {
   const qs = useAsync(() => api.getQuestions(game.id), [game.id])
   if (qs.loading) return <Loading />
   if (qs.error) return <ErrorState message={qs.error} onRetry={qs.reload} />
-  if (!qs.data?.length) return <EmptyState title="No rounds yet" body="This game has no questions. An instructor needs to add some first." />
+  if (!qs.data?.length) return <EmptyState title="Belum ada ronde" body="Game ini belum punya soal. Instruktur perlu menambahkannya dulu." />
   return (
     <WhatsMissing questions={qs.data} onStart={onStart} onComplete={onComplete} onAbandon={onAbandon}
       onAnswer={(qid, answer, seconds) => api.answerQuestion(sessionId.current!, qid, answer, seconds)} />

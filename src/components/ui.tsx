@@ -32,7 +32,7 @@ export function Button({ variant = 'primary', size = 'md', loading, className, c
 
 export function Spinner({ className = 'h-5 w-5' }: { className?: string }) {
   return (
-    <svg className={cx('animate-spin', className)} viewBox="0 0 24 24" fill="none" aria-label="Loading">
+    <svg className={cx('animate-spin', className)} viewBox="0 0 24 24" fill="none" aria-label="Memuat">
       <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".2" strokeWidth="3" />
       <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
     </svg>
@@ -84,7 +84,7 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
   )
 }
 
-export function Loading({ label = 'Loading…' }: { label?: string }) {
+export function Loading({ label = 'Memuat…' }: { label?: string }) {
   return <div className="flex items-center justify-center gap-2 py-16 text-ink-mute text-sm"><Spinner />{label}</div>
 }
 
@@ -102,10 +102,10 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   return (
     <div className="card border-bad-500/30 bg-bad-50 p-5 flex flex-wrap items-center justify-between gap-3" role="alert">
       <div>
-        <div className="font-medium text-bad-700">Something went wrong</div>
+        <div className="font-medium text-bad-700">Terjadi kesalahan</div>
         <div className="text-sm text-bad-700/80 mt-0.5">{message}</div>
       </div>
-      {onRetry && <Button variant="secondary" size="sm" onClick={onRetry}>Try again</Button>}
+      {onRetry && <Button variant="secondary" size="sm" onClick={onRetry}>Coba lagi</Button>}
     </div>
   )
 }
@@ -154,7 +154,7 @@ export function Logo({ className = '' }: { className?: string }) {
 
 export function Crumbs({ items }: { items: { label: string; to?: string }[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="text-sm text-ink-mute flex items-center gap-1.5 mb-3">
+    <nav aria-label="Navigasi" className="text-sm text-ink-mute flex items-center gap-1.5 mb-3">
       {items.map((it, i) => (
         <span key={it.label} className="flex items-center gap-1.5">
           {i > 0 && <span aria-hidden>/</span>}

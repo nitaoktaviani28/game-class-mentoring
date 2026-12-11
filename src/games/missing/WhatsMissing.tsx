@@ -105,18 +105,18 @@ export function WhatsMissing({ questions, onStart, onAnswer, onComplete, onAband
   if (phase === 'intro') {
     return (
       <div className="card p-6 sm:p-8 max-w-2xl mx-auto">
-        <h2 className="text-lg font-semibold">How to play</h2>
+        <h2 className="text-lg font-semibold">Cara bermain</h2>
         <div className="mt-4 rounded-lg border border-line bg-canvas p-4 flex flex-wrap items-center gap-2 text-sm" aria-hidden>
           <Chip>Dockerfile</Chip><Arrow /><Chip blank>?</Chip><Arrow /><Chip>Container</Chip>
         </div>
         <ol className="mt-4 space-y-2 text-sm text-ink-soft">
-          <li className="flex gap-3"><Step n={1} />A sequence of Docker terms appears with one or two terms hidden.</li>
-          <li className="flex gap-3"><Step n={2} />Tap a term from the choices to fill each gap, then press Check.</li>
-          <li className="flex gap-3"><Step n={3} />Correct answers score 100 points, plus up to 45 for answering within 15 seconds.</li>
+          <li className="flex gap-3"><Step n={1} />Muncul urutan istilah Docker dengan satu atau dua istilah yang disembunyikan.</li>
+          <li className="flex gap-3"><Step n={2} />Ketuk istilah dari pilihan untuk mengisi tiap kotak kosong, lalu tekan Periksa.</li>
+          <li className="flex gap-3"><Step n={3} />Jawaban benar bernilai 100 poin, ditambah hingga 45 poin jika dijawab dalam 15 detik.</li>
         </ol>
-        <p className="mt-4 text-sm text-ink-mute">{questions.length} rounds</p>
-        {error && <p className="mt-3 text-sm text-bad-700" role="alert">Could not start: {error}</p>}
-        <Button className="mt-5 w-full sm:w-auto" onClick={start} loading={starting}>Start game</Button>
+        <p className="mt-4 text-sm text-ink-mute">{questions.length} ronde</p>
+        {error && <p className="mt-3 text-sm text-bad-700" role="alert">Gagal memulai: {error}</p>}
+        <Button className="mt-5 w-full sm:w-auto" onClick={start} loading={starting}>Mulai game</Button>
       </div>
     )
   }
@@ -126,10 +126,10 @@ export function WhatsMissing({ questions, onStart, onAnswer, onComplete, onAband
   return (
     <div className="max-w-3xl mx-auto">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mb-5">
-        <Metric label="Time" value={fmtDuration(elapsed)} />
-        <Metric label="Score" value={score} />
+        <Metric label="Waktu" value={fmtDuration(elapsed)} />
+        <Metric label="Skor" value={score} />
         <div className="flex-1 min-w-[140px]">
-          <div className="flex justify-between text-xs text-ink-mute mb-1"><span>Round</span><span className="tabular-nums">{idx + 1} / {questions.length}</span></div>
+          <div className="flex justify-between text-xs text-ink-mute mb-1"><span>Ronde</span><span className="tabular-nums">{idx + 1} / {questions.length}</span></div>
           <div className="h-1.5 rounded-full bg-black/10 overflow-hidden" role="progressbar" aria-valuenow={idx + (feedback ? 1 : 0)} aria-valuemax={questions.length}>
             <div className="h-full bg-brand-500 transition-all duration-300" style={{ width: `${((idx + (feedback ? 1 : 0)) / questions.length) * 100}%` }} />
           </div>
@@ -138,9 +138,9 @@ export function WhatsMissing({ questions, onStart, onAnswer, onComplete, onAband
 
       <div className="card p-5 sm:p-7">
         <div className="text-xs text-ink-mute">{q.prompt}</div>
-        <h2 className="mt-1 text-base font-semibold">{blankCount > 1 ? 'What are the missing terms?' : "What's missing?"}</h2>
+        <h2 className="mt-1 text-base font-semibold">{blankCount > 1 ? 'Apa saja istilah yang hilang?' : 'Apa yang hilang?'}</h2>
 
-        <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Sequence">
+        <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Urutan">
           {q.sequence.map((term, i) => {
             const arrow = i > 0 ? <Arrow key={`a${i}`} /> : null
             if (term !== null) return <span key={i} className="contents">{arrow}<Chip>{term}</Chip></span>
@@ -152,7 +152,7 @@ export function WhatsMissing({ questions, onStart, onAnswer, onComplete, onAband
               <span key={i} className="contents">
                 {arrow}
                 <button type="button" onClick={() => clickSlot(bi)} disabled={!!feedback}
-                  aria-label={val ? `Gap ${bi + 1}: ${val}. Press to clear` : `Gap ${bi + 1}, empty`}
+                  aria-label={val ? `Kotak ${bi + 1}: ${val}. Tekan untuk mengosongkan` : `Kotak ${bi + 1}, kosong`}
                   className={`min-w-[88px] h-10 px-3 rounded-lg text-sm font-medium border-2 transition-colors
                     ${state === 'ok' ? 'bg-ok-50 border-ok-500 text-ok-700' : state === 'bad' ? 'bg-bad-50 border-bad-500 text-bad-700' :
                       val ? 'bg-brand-50 border-brand-500 text-brand-700' : state === 'active' ? 'border-dashed border-brand-500 bg-white text-brand-500' : 'border-dashed border-line-strong bg-white text-ink-mute'}`}>
@@ -179,7 +179,7 @@ export function WhatsMissing({ questions, onStart, onAnswer, onComplete, onAband
           {feedback && (
             <div className={`mt-5 rounded-lg p-4 text-sm ${feedback.correct ? 'bg-ok-50 text-ok-700' : 'bg-bad-50 text-bad-700'}`}>
               <div className="font-medium">
-                {feedback.correct ? `Correct! +${feedback.points} points` : <>Not quite. The answer was <b>{feedback.expected.join(', ')}</b>.</>}
+                {feedback.correct ? `Benar! +${feedback.points} poin` : <>Belum tepat. Jawabannya <b>{feedback.expected.join(', ')}</b>.</>}
               </div>
               <p className="mt-1 opacity-90">{feedback.explanation}</p>
             </div>
@@ -189,8 +189,8 @@ export function WhatsMissing({ questions, onStart, onAnswer, onComplete, onAband
 
         <div className="mt-5 flex justify-end">
           {feedback
-            ? <Button onClick={next}>{idx + 1 < questions.length ? 'Next round' : 'See results'}</Button>
-            : <Button onClick={check} disabled={!filled} loading={submitting}>Check answer</Button>}
+            ? <Button onClick={next}>{idx + 1 < questions.length ? 'Ronde berikutnya' : 'Lihat hasil'}</Button>
+            : <Button onClick={check} disabled={!filled} loading={submitting}>Periksa jawaban</Button>}
         </div>
       </div>
     </div>

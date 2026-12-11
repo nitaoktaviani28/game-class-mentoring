@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { EmptyState, ErrorState, Loading, PageHeader, Table, Td } from '../../components/ui'
 import { api } from '../../lib/api'
-import { fmtDuration } from '../../lib/format'
+import { diffLabel, fmtDuration } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 
 export default function Leaderboard() {
@@ -24,14 +24,14 @@ export default function Leaderboard() {
 
   return (
     <>
-      <PageHeader title="Leaderboard" subtitle="Each participant's best completed run." />
-      {loading ? <Loading /> : error ? <ErrorState message={error} onRetry={reload} /> : !data?.games.length ? <EmptyState title="No available games" /> : (
+      <PageHeader title="Papan skor" subtitle="Hasil terbaik tiap peserta." />
+      {loading ? <Loading /> : error ? <ErrorState message={error} onRetry={reload} /> : !data?.games.length ? <EmptyState title="Belum ada game tersedia" /> : (
         <>
           <select className="input w-auto mb-4" value={selected} onChange={(e) => setGameId(e.target.value)} aria-label="Game">
             {data.games.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
           </select>
-          {rows.length === 0 ? <EmptyState title="No completed runs yet" body="Scores appear after participants finish this game." /> : (
-            <Table head={['Rank', 'Participant', 'Score', 'Time', 'Moves', 'Level']}>
+          {rows.length === 0 ? <EmptyState title="Belum ada permainan selesai" body="Skor muncul setelah peserta menyelesaikan game ini." /> : (
+            <Table head={['Peringkat', 'Peserta', 'Skor', 'Durasi', 'Langkah', 'Level']}>
               {rows.map((s, i) => (
                 <tr key={s.id}>
                   <Td className={`tabular-nums font-semibold ${i === 0 ? 'text-brand-600' : 'text-ink-mute'}`}>{i + 1}</Td>
@@ -39,7 +39,7 @@ export default function Leaderboard() {
                   <Td className="tabular-nums font-medium">{s.score}</Td>
                   <Td className="tabular-nums">{fmtDuration(s.duration_seconds)}</Td>
                   <Td className="tabular-nums">{s.moves ?? '–'}</Td>
-                  <Td className="capitalize">{s.difficulty ?? '–'}</Td>
+                  <Td>{diffLabel(s.difficulty)}</Td>
                 </tr>
               ))}
             </Table>

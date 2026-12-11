@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState, ErrorState, Loading, PageHeader, Section, Stat, Table, Td } from '../../components/ui'
 import { api } from '../../lib/api'
-import { avg, fmtDate, fmtDuration } from '../../lib/format'
+import { avg, diffLabel, fmtDate, fmtDuration } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 import { StatusBadge } from '../Home'
 
@@ -22,7 +22,7 @@ export default function Dashboard() {
   }, [data])
 
   if (loading) return <Loading />
-  if (error || !data) return <ErrorState message={error ?? 'Unknown error'} onRetry={reload} />
+  if (error || !data) return <ErrorState message={error ?? 'Kesalahan tidak diketahui'} onRetry={reload} />
   const done = data.sessions.filter((s) => s.status === 'completed')
   const participants = data.profiles.filter((p) => p.role === 'participant')
   const ACTIVE_MS = 20 * 60 * 1000
@@ -31,22 +31,22 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Overview" subtitle="How your participants are doing." />
+      <PageHeader title="Ringkasan" subtitle="Perkembangan para peserta." />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
-        <Stat label="Participants" value={participants.length} />
-        <Stat label="Games" value={data.games.length} hint={`${data.games.filter((g) => g.status === 'available').length} available`} />
-        <Stat label="Game sessions" value={data.sessions.length} hint={`${done.length} completed`} />
-        <Stat label="Average score" value={done.length ? avg(done.map((s) => s.score)) : '–'} />
+        <Stat label="Peserta" value={participants.length} />
+        <Stat label="Game" value={data.games.length} hint={`${data.games.filter((g) => g.status === 'available').length} tersedia`} />
+        <Stat label="Sesi game" value={data.sessions.length} hint={`${done.length} selesai`} />
+        <Stat label="Skor rata-rata" value={done.length ? avg(done.map((s) => s.score)) : '–'} />
       </div>
 
-      <Section title={`Playing now (${playing.length})`} action={<span className="text-xs text-ink-mute inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-ok-500" />Live</span>}>
-        {playing.length === 0 ? <EmptyState title="Nobody is playing right now" body="Participants who start a game appear here automatically." /> : (
+      <Section title={`Sedang bermain (${playing.length})`} action={<span className="text-xs text-ink-mute inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-ok-500" />Langsung</span>}>
+        {playing.length === 0 ? <EmptyState title="Tidak ada yang bermain saat ini" body="Peserta yang memulai game akan muncul di sini secara otomatis." /> : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {playing.map((s) => (
               <Link key={s.id} to={`/admin/sessions/${s.id}`} className="card p-4 hover:shadow-pop transition-shadow">
                 <div className="font-medium">{s.profiles?.full_name || s.profiles?.email}</div>
-                <div className="text-sm text-ink-soft">{s.games?.title} · <span className="capitalize">{s.difficulty}</span></div>
-                <div className="text-xs text-ink-mute mt-1">Started {fmtDuration(Math.round((Date.now() - new Date(s.started_at).getTime()) / 1000))} ago</div>
+                <div className="text-sm text-ink-soft">{s.games?.title} · <span>{diffLabel(s.difficulty)}</span></div>
+                <div className="text-xs text-ink-mute mt-1">Mulai {fmtDuration(Math.round((Date.now() - new Date(s.started_at).getTime()) / 1000))} lalu</div>
               </Link>
             ))}
           </div>
@@ -55,9 +55,9 @@ export default function Dashboard() {
 
       <div className="grid lg:grid-cols-5 gap-6">
         <div className="lg:col-span-3">
-          <Section title="Recent activity" action={<Link to="/admin/sessions" className="text-sm text-brand-600 hover:underline">All sessions</Link>}>
-            {data.sessions.length === 0 ? <EmptyState title="No sessions yet" body="Activity appears here as soon as participants play." /> : (
-              <Table head={['Participant', 'Game', 'Score', 'Time', 'Status']}>
+          <Section title="Aktivitas terbaru" action={<Link to="/admin/sessions" className="text-sm text-brand-600 hover:underline">Semua sesi</Link>}>
+            {data.sessions.length === 0 ? <EmptyState title="Belum ada sesi" body="Aktivitas muncul di sini setelah peserta bermain." /> : (
+              <Table head={['Peserta', 'Game', 'Skor', 'Durasi', 'Status']}>
                 {data.sessions.slice(0, 8).map((s) => (
                   <tr key={s.id} className="hover:bg-canvas">
                     <Td><Link to={`/admin/sessions/${s.id}`} className="font-medium hover:text-brand-600">{s.profiles?.full_name || s.profiles?.email}</Link><div className="text-xs text-ink-mute">{fmtDate(s.started_at)}</div></Td>
@@ -72,14 +72,14 @@ export default function Dashboard() {
           </Section>
         </div>
         <div className="lg:col-span-2">
-          <Section title="Game performance">
-            {perGame.length === 0 ? <EmptyState title="No available games" /> : (
+          <Section title="Performa game">
+            {perGame.length === 0 ? <EmptyState title="Belum ada game tersedia" /> : (
               <div className="card divide-y divide-line">
                 {perGame.map((p) => (
                   <div key={p.game.id} className="p-4">
-                    <div className="flex justify-between text-sm"><span className="font-medium">{p.game.title}</span><span className="text-ink-mute tabular-nums">{p.plays} plays</span></div>
+                    <div className="flex justify-between text-sm"><span className="font-medium">{p.game.title}</span><span className="text-ink-mute tabular-nums">{p.plays} kali main</span></div>
                     <div className="mt-2 h-1.5 rounded-full bg-black/10"><div className="h-full rounded-full bg-brand-500" style={{ width: `${(p.plays / maxPlays) * 100}%` }} /></div>
-                    <div className="mt-2 flex gap-4 text-xs text-ink-mute"><span>Avg score <b className="text-ink">{p.avgScore}</b></span><span>Completion <b className="text-ink">{p.completion}%</b></span></div>
+                    <div className="mt-2 flex gap-4 text-xs text-ink-mute"><span>Rata-rata skor <b className="text-ink">{p.avgScore}</b></span><span>Penyelesaian <b className="text-ink">{p.completion}%</b></span></div>
                   </div>
                 ))}
               </div>

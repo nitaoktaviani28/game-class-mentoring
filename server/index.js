@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs'
 import express from 'express'
 import jwt from 'jsonwebtoken'
 import mysql from 'mysql2/promise'
-import { WHATS_MISSING } from './seeds.js'
+import { CONTENT_VERSION, GAMES, TOPIC, WHATS_MISSING } from './seeds.js'
 
 const { DB_HOST = 'mysql', DB_USER = 'playground', DB_PASSWORD, DB_NAME = 'playground', JWT_SECRET, ADMIN_EMAIL = '', PORT = 3001 } = process.env
 if (!JWT_SECRET || !DB_PASSWORD) { console.error('JWT_SECRET and DB_PASSWORD are required'); process.exit(1) }
@@ -15,21 +15,31 @@ const pool = mysql.createPool({
 const q = async (sql, params = []) => (await pool.query(sql, params))[0]
 const app = express()
 
-// Seeds question content for games that need it (also works on databases created before the game existed).
-async function ensureSeed() {
-  const [g] = await q("SELECT id FROM games WHERE slug = 'whats-missing'")
-  if (!g) return
-  const [{ n }] = await q('SELECT COUNT(*) AS n FROM questions WHERE game_id = ?', [g.id])
-  if (n > 0) return
-  for (const [i, r] of WHATS_MISSING.entries())
-    await q('INSERT INTO questions (id, game_id, prompt, options, correct_index, explanation, sort_order) VALUES (?,?,?,?,0,?,?)',
-      [crypto.randomUUID(), g.id, r.prompt, JSON.stringify({ sequence: r.sequence, answers: r.answers, choices: r.choices }), r.explanation, i])
-  await q("UPDATE games SET status = 'available' WHERE id = ?", [g.id])
-  console.log("Seeded What's Missing? questions")
+// Applies the bundled Indonesian content once per CONTENT_VERSION (works on fresh and existing databases).
+// Note: this replaces the seeded questions and the titles/descriptions/pairs of the seeded games.
+async function syncContent() {
+  await q('CREATE TABLE IF NOT EXISTS app_meta (k VARCHAR(50) PRIMARY KEY, v VARCHAR(50) NOT NULL)')
+  const [row] = await q("SELECT v FROM app_meta WHERE k = 'content_version'")
+  if (row && Number(row.v) >= CONTENT_VERSION) return
+  await q('UPDATE topics SET name = ?, description = ? WHERE slug = ?', [TOPIC.name, TOPIC.description, TOPIC.slug])
+  for (const [slug, g] of Object.entries(GAMES)) {
+    await q('UPDATE games SET title = ?, description = ? WHERE slug = ?', [g.title, g.description, slug])
+    if (g.config) await q('UPDATE games SET config = ? WHERE slug = ?', [JSON.stringify(g.config), slug])
+  }
+  const [mg] = await q("SELECT id FROM games WHERE slug = 'whats-missing'")
+  if (mg) {
+    await q('DELETE FROM questions WHERE game_id = ?', [mg.id])
+    for (const [i, r] of WHATS_MISSING.entries())
+      await q('INSERT INTO questions (id, game_id, prompt, options, correct_index, explanation, sort_order) VALUES (?,?,?,?,0,?,?)',
+        [crypto.randomUUID(), mg.id, r.prompt, JSON.stringify({ sequence: r.sequence, answers: r.answers, choices: r.choices }), r.explanation, i])
+    await q("UPDATE games SET status = 'available' WHERE id = ?", [mg.id])
+  }
+  await q("INSERT INTO app_meta (k, v) VALUES ('content_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [String(CONTENT_VERSION)])
+  console.log('Content synced to version', CONTENT_VERSION)
 }
 app.use(express.json({ limit: '1mb' }))
 
-const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: 'Server error' }) })
+const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: 'Terjadi kesalahan pada server' }) })
 const publicProfile = ({ password_hash, ...p }) => p
 
 // ---------- auth ----------
@@ -38,20 +48,20 @@ async function auth(req, res, next) {
     const h = req.headers.authorization ?? ''
     const { sub } = jwt.verify(h.replace(/^Bearer /, ''), JWT_SECRET)
     const [u] = await q('SELECT * FROM profiles WHERE id = ?', [sub])   // role is read fresh on every request
-    if (!u) return res.status(401).json({ error: 'Unauthorized' })
+    if (!u) return res.status(401).json({ error: 'Tidak diizinkan' })
     req.user = u
     next()
-  } catch { res.status(401).json({ error: 'Unauthorized' }) }
+  } catch { res.status(401).json({ error: 'Tidak diizinkan' }) }
 }
-const admin = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Admins only' }))
+const admin = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Khusus admin' }))
 const sign = (u) => jwt.sign({ sub: u.id }, JWT_SECRET, { expiresIn: '7d' })
 
 app.post('/api/auth/register', wrap(async (req, res) => {
   const { full_name = '', email = '', password = '' } = req.body
   const mail = String(email).trim().toLowerCase()
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return res.status(400).json({ error: 'Enter a valid email address' })
-  if (String(password).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' })
-  if ((await q('SELECT id FROM profiles WHERE email = ?', [mail])).length) return res.status(409).json({ error: 'Email is already registered' })
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return res.status(400).json({ error: 'Masukkan alamat email yang valid' })
+  if (String(password).length < 6) return res.status(400).json({ error: 'Kata sandi minimal 6 karakter' })
+  if ((await q('SELECT id FROM profiles WHERE email = ?', [mail])).length) return res.status(409).json({ error: 'Email sudah terdaftar' })
   const role = ADMIN_EMAIL && mail === ADMIN_EMAIL.trim().toLowerCase() ? 'admin' : 'participant'
   const id = crypto.randomUUID()
   await q('INSERT INTO profiles (id, full_name, email, password_hash, role) VALUES (?,?,?,?,?)', [id, String(full_name).trim().slice(0, 120), mail, await bcrypt.hash(String(password), 10), role])
@@ -61,7 +71,7 @@ app.post('/api/auth/register', wrap(async (req, res) => {
 
 app.post('/api/auth/login', wrap(async (req, res) => {
   const [u] = await q('SELECT * FROM profiles WHERE email = ?', [String(req.body.email ?? '').trim().toLowerCase()])
-  if (!u || !(await bcrypt.compare(String(req.body.password ?? ''), u.password_hash))) return res.status(401).json({ error: 'Invalid email or password' })
+  if (!u || !(await bcrypt.compare(String(req.body.password ?? ''), u.password_hash))) return res.status(401).json({ error: 'Email atau kata sandi salah' })
   res.json({ token: sign(u), profile: publicProfile(u) })
 }))
 
@@ -75,10 +85,10 @@ const GAME_SQL = 'SELECT g.*, t.name AS t_name, t.slug AS t_slug FROM games g JO
 app.get('/api/topics', auth, wrap(async (_req, res) => res.json(await q('SELECT * FROM topics ORDER BY name'))))
 app.post('/api/topics', auth, admin, wrap(async (req, res) => {
   const name = String(req.body.name ?? '').trim()
-  if (name.length < 2) return res.status(400).json({ error: 'Topic name is required' })
+  if (name.length < 2) return res.status(400).json({ error: 'Nama topik wajib diisi' })
   const id = crypto.randomUUID()
   try { await q('INSERT INTO topics (id, slug, name, description) VALUES (?,?,?,?)', [id, slugify(name), name, String(req.body.description ?? '')]) }
-  catch { return res.status(409).json({ error: 'A topic with that name already exists' }) }
+  catch { return res.status(409).json({ error: 'Topik dengan nama itu sudah ada' }) }
   res.json((await q('SELECT * FROM topics WHERE id = ?', [id]))[0])
 }))
 
@@ -90,12 +100,12 @@ app.get('/api/games/:slug', auth, wrap(async (req, res) => {
 
 function validGame(b) {
   const types = ['memory_match', 'whats_missing', 'odd_one_out', 'bingo', 'scenario_cards']
-  if (String(b.title ?? '').trim().length < 3) return 'Title must be at least 3 characters'
-  if (!types.includes(b.type)) return 'Invalid game type'
-  if (!['Beginner', 'Intermediate', 'Advanced'].includes(b.difficulty)) return 'Invalid difficulty'
-  if (!['available', 'coming_soon'].includes(b.status)) return 'Invalid status'
-  if (b.status === 'available' && !['memory_match', 'whats_missing'].includes(b.type)) return 'This game type is not playable yet'
-  if (b.type === 'memory_match' && (b.config?.pairs?.length ?? 0) < 4) return 'Memory Match needs at least 4 pairs'
+  if (String(b.title ?? '').trim().length < 3) return 'Judul minimal 3 karakter'
+  if (!types.includes(b.type)) return 'Tipe game tidak valid'
+  if (!['Beginner', 'Intermediate', 'Advanced'].includes(b.difficulty)) return 'Tingkat kesulitan tidak valid'
+  if (!['available', 'coming_soon'].includes(b.status)) return 'Status tidak valid'
+  if (b.status === 'available' && !['memory_match', 'whats_missing'].includes(b.type)) return 'Tipe game ini belum bisa dimainkan'
+  if (b.type === 'memory_match' && (b.config?.pairs?.length ?? 0) < 4) return 'Kartu Pasangan butuh minimal 4 pasangan'
   return null
 }
 app.post('/api/games', auth, admin, wrap(async (req, res) => {
@@ -141,7 +151,7 @@ app.get('/api/sessions/:id/answers', auth, wrap(async (req, res) => {
 
 app.post('/api/sessions', auth, wrap(async (req, res) => {
   const [g] = await q('SELECT * FROM games WHERE id = ? AND status = ?', [req.body.game_id, 'available'])
-  if (!g) return res.status(400).json({ error: 'Game is not available' })
+  if (!g) return res.status(400).json({ error: 'Game belum tersedia' })
   const difficulty = ['easy', 'medium', 'hard'].includes(req.body.difficulty) ? req.body.difficulty : null
   const id = crypto.randomUUID()
   await q('INSERT INTO game_sessions (id, user_id, game_id, topic_id, difficulty, details) VALUES (?,?,?,?,?,?)', [id, req.user.id, g.id, g.topic_id, difficulty, '{}'])
@@ -155,8 +165,8 @@ const computeScore = (pairs, mistakes, seconds, mult) =>
 
 async function ownOpenSession(req, res) {
   const [s] = await q('SELECT s.*, g.config, g.type AS game_type FROM game_sessions s JOIN games g ON g.id = s.game_id WHERE s.id = ? AND s.user_id = ?', [req.params.id, req.user.id])
-  if (!s) { res.status(404).json({ error: 'Session not found' }); return null }
-  if (s.status !== 'in_progress') { res.status(409).json({ error: 'Session already closed' }); return null }
+  if (!s) { res.status(404).json({ error: 'Sesi tidak ditemukan' }); return null }
+  if (s.status !== 'in_progress') { res.status(409).json({ error: 'Sesi sudah ditutup' }); return null }
   return s
 }
 
@@ -166,7 +176,7 @@ app.post('/api/sessions/:id/finish', auth, wrap(async (req, res) => {
   const d = DIFF[s.difficulty] ?? DIFF.easy
   const pairs = Math.min(d.pairs, (s.config.pairs ?? []).length)
   const correct = attempts.filter((a) => a.correct).length
-  if (correct !== pairs) return res.status(400).json({ error: 'Game was not completed' })
+  if (correct !== pairs) return res.status(400).json({ error: 'Game belum diselesaikan' })
   const incorrect = attempts.length - correct
   const elapsed = Math.max(1, Math.round((Date.now() - new Date(s.started_at).getTime()) / 1000))
   const duration = Math.min(elapsed, Math.max(1, Math.round(Number(req.body.durationSeconds) || elapsed)))
@@ -201,8 +211,8 @@ app.get('/api/games/:id/questions', auth, wrap(async (req, res) => {
 app.post('/api/sessions/:id/answer', auth, wrap(async (req, res) => {
   const s = await ownOpenSession(req, res); if (!s) return
   const [qu] = await q('SELECT * FROM questions WHERE id = ? AND game_id = ?', [req.body.question_id, s.game_id])
-  if (!qu) return res.status(404).json({ error: 'Question not found' })
-  if ((await q('SELECT 1 FROM game_answers WHERE session_id = ? AND question_id = ?', [s.id, qu.id])).length) return res.status(409).json({ error: 'Already answered' })
+  if (!qu) return res.status(404).json({ error: 'Soal tidak ditemukan' })
+  if ((await q('SELECT 1 FROM game_answers WHERE session_id = ? AND question_id = ?', [s.id, qu.id])).length) return res.status(409).json({ error: 'Soal sudah dijawab' })
   const expected = qu.options.answers
   const given = Array.isArray(req.body.answer) ? req.body.answer.map(String) : []
   const correct = given.length === expected.length && expected.every((e, i) => e === given[i])
@@ -220,7 +230,7 @@ app.post('/api/sessions/:id/complete', auth, wrap(async (req, res) => {
   const s = await ownOpenSession(req, res); if (!s) return
   const [{ total }] = await q('SELECT COUNT(*) AS total FROM questions WHERE game_id = ?', [s.game_id])
   const [{ answered }] = await q('SELECT COUNT(*) AS answered FROM game_answers WHERE session_id = ?', [s.id])
-  if (answered < total) return res.status(400).json({ error: 'Not all questions were answered' })
+  if (answered < total) return res.status(400).json({ error: 'Belum semua soal dijawab' })
   const duration = Math.max(1, Math.round((Date.now() - new Date(s.started_at).getTime()) / 1000))
   await q("UPDATE game_sessions SET status='completed', completed_at=NOW(3), duration_seconds=?, details=? WHERE id=?", [duration, JSON.stringify({ questions: total }), s.id])
   res.json(sessionRow((await q(`${SESSION_SQL} WHERE s.id = ?`, [s.id]))[0]))
@@ -234,5 +244,5 @@ const sweep = () => q("UPDATE game_sessions SET status='abandoned', completed_at
 sweep(); setInterval(sweep, 60_000)
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
-ensureSeed().catch((e) => console.error('seed failed', e.message))
+syncContent().catch((e) => console.error('content sync failed', e.message))
 app.listen(PORT, () => console.log(`API listening on ${PORT}`))

@@ -17,8 +17,8 @@ function Memory() {
   )
   return (
     <>
-      {back(26, 22)}{face(92, 22, 'Volume', 'brand', 'TERM')}{back(158, 22)}
-      {face(26, 76, 'Storage', 'ok', 'MEANING')}{back(92, 76)}{face(158, 76, 'Image', 'ok', 'TERM')}
+      {back(26, 22)}{face(92, 22, 'Volume', 'brand', 'ISTILAH')}{back(158, 22)}
+      {face(26, 76, 'Memori', 'ok', 'ARTI')}{back(92, 76)}{face(158, 76, 'Image', 'ok', 'ISTILAH')}
       <circle cx="214" cy="76" r="9" fill={OK} /><path d="M210 76l3 3 5-6" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </>
   )

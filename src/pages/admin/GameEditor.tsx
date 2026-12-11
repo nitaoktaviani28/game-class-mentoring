@@ -6,7 +6,7 @@ import type { Game, GameLevel, GameStatus, GameType, MemoryPair } from '../../li
 import { useAsync } from '../../lib/useAsync'
 
 const TYPES: [GameType, string][] = [
-  ['memory_match', 'Memory Match'], ['whats_missing', "What's Missing?"], ['odd_one_out', 'Odd One Out'], ['bingo', 'Bingo'], ['scenario_cards', 'Scenario Cards'],
+  ['memory_match', 'Kartu Pasangan'], ['whats_missing', 'Apa yang Hilang?'], ['odd_one_out', 'Cari yang Beda'], ['bingo', 'Bingo'], ['scenario_cards', 'Kartu Skenario'],
 ]
 const PLAYABLE: GameType[] = ['memory_match', 'whats_missing']
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -34,7 +34,7 @@ export default function GameEditor() {
 
   if (loading) return <Loading />
   if (error || !data) return <ErrorState message={error ?? ''} onRetry={reload} />
-  if (!isNew && !data.game) return <ErrorState message="Game not found" />
+  if (!isNew && !data.game) return <ErrorState message="Game tidak ditemukan" />
 
   const isMemory = f.type === 'memory_match'
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }))
@@ -43,14 +43,14 @@ export default function GameEditor() {
   async function save(e: FormEvent) {
     e.preventDefault()
     const problems: string[] = []
-    if (f.title.trim().length < 3) problems.push('Title must be at least 3 characters.')
-    if (!f.topic_id) problems.push('Choose a topic (create one first on the Games page).')
-    if (f.duration_min < 1 || f.duration_min > 120) problems.push('Duration must be between 1 and 120 minutes.')
+    if (f.title.trim().length < 3) problems.push('Judul minimal 3 karakter.')
+    if (!f.topic_id) problems.push('Pilih topik (buat dulu di halaman Game).')
+    if (f.duration_min < 1 || f.duration_min > 120) problems.push('Durasi harus antara 1 dan 120 menit.')
     if (isMemory) {
-      if (pairs.some((p) => !p.term.trim() || !p.match.trim())) problems.push('Every pair needs both a term and a meaning.')
-      if (pairs.length < 4) problems.push('Memory Match needs at least 4 pairs.')
+      if (pairs.some((p) => !p.term.trim() || !p.match.trim())) problems.push('Setiap pasangan harus punya istilah dan arti.')
+      if (pairs.length < 4) problems.push('Kartu Pasangan butuh minimal 4 pasangan.')
     }
-    if (f.status === 'available' && !PLAYABLE.includes(f.type)) problems.push('This game type has no playable engine yet; keep it as Coming soon.')
+    if (f.status === 'available' && !PLAYABLE.includes(f.type)) problems.push('Tipe game ini belum bisa dimainkan; biarkan berstatus Segera hadir.')
     setErrs(problems)
     if (problems.length) return
     setSaving(true)
@@ -64,49 +64,49 @@ export default function GameEditor() {
 
   return (
     <>
-      <Crumbs items={[{ label: 'Games', to: '/admin/games' }, { label: isNew ? 'New game' : 'Edit game' }]} />
-      <PageHeader title={isNew ? 'New game' : 'Edit game'} />
+      <Crumbs items={[{ label: 'Game', to: '/admin/games' }, { label: isNew ? 'Game baru' : 'Ubah game' }]} />
+      <PageHeader title={isNew ? 'Game baru' : 'Ubah game'} />
       <form onSubmit={save} className="space-y-6 max-w-2xl" noValidate>
         <div className="card p-5 grid sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2"><Field label="Title"><input className="input" value={f.title} onChange={(e) => set('title', e.target.value)} /></Field></div>
-          <div className="sm:col-span-2"><Field label="Description"><textarea className="input h-20 py-2" value={f.description} onChange={(e) => set('description', e.target.value)} /></Field></div>
-          <Field label="Topic">
+          <div className="sm:col-span-2"><Field label="Judul"><input className="input" value={f.title} onChange={(e) => set('title', e.target.value)} /></Field></div>
+          <div className="sm:col-span-2"><Field label="Deskripsi"><textarea className="input h-20 py-2" value={f.description} onChange={(e) => set('description', e.target.value)} /></Field></div>
+          <Field label="Topik">
             <select className="input" value={f.topic_id} onChange={(e) => set('topic_id', e.target.value)}>{data.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
           </Field>
-          <Field label="Game type">
+          <Field label="Tipe game">
             <select className="input" value={f.type} disabled={!isNew} onChange={(e) => set('type', e.target.value as GameType)}>{TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </Field>
-          <Field label="Difficulty">
-            <select className="input" value={f.difficulty} onChange={(e) => set('difficulty', e.target.value as GameLevel)}><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select>
+          <Field label="Tingkat kesulitan">
+            <select className="input" value={f.difficulty} onChange={(e) => set('difficulty', e.target.value as GameLevel)}><option value="Beginner">Pemula</option><option value="Intermediate">Menengah</option><option value="Advanced">Lanjutan</option></select>
           </Field>
-          <Field label="Estimated duration (min)"><input className="input" type="number" min={1} max={120} value={f.duration_min} onChange={(e) => set('duration_min', Number(e.target.value))} /></Field>
-          <Field label="Status" hint={!PLAYABLE.includes(f.type) ? 'This game type has no playable engine yet.' : undefined}>
-            <select className="input" value={f.status} onChange={(e) => set('status', e.target.value as GameStatus)}><option value="available">Available</option><option value="coming_soon">Coming soon</option></select>
+          <Field label="Perkiraan durasi (menit)"><input className="input" type="number" min={1} max={120} value={f.duration_min} onChange={(e) => set('duration_min', Number(e.target.value))} /></Field>
+          <Field label="Status" hint={!PLAYABLE.includes(f.type) ? 'Tipe game ini belum bisa dimainkan.' : undefined}>
+            <select className="input" value={f.status} onChange={(e) => set('status', e.target.value as GameStatus)}><option value="available">Tersedia</option><option value="coming_soon">Segera hadir</option></select>
           </Field>
         </div>
 
         {isMemory && (
           <div className="card p-5">
             <div className="flex items-center justify-between mb-3">
-              <div><div className="font-medium text-sm">Card pairs</div><div className="text-xs text-ink-mute">{pairs.length} pairs · difficulty levels use 4 / 6 / 8 of them</div></div>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setPairs([...pairs, { id: `p${Date.now()}`, term: '', match: '' }])}>Add pair</Button>
+              <div><div className="font-medium text-sm">Pasangan kartu</div><div className="text-xs text-ink-mute">{pairs.length} pasang · tingkat kesulitan memakai 4 / 6 / 8 pasang</div></div>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setPairs([...pairs, { id: `p${Date.now()}`, term: '', match: '' }])}>Tambah pasangan</Button>
             </div>
             <div className="space-y-2">
               {pairs.map((p, i) => (
                 <div key={p.id} className="flex gap-2 items-center">
-                  <input className="input" placeholder="Term" aria-label={`Term ${i + 1}`} value={p.term} onChange={(e) => setPair(i, 'term', e.target.value)} />
+                  <input className="input" placeholder="Istilah" aria-label={`Istilah ${i + 1}`} value={p.term} onChange={(e) => setPair(i, 'term', e.target.value)} />
                   <span className="text-ink-mute">↔</span>
-                  <input className="input" placeholder="Meaning" aria-label={`Meaning ${i + 1}`} value={p.match} onChange={(e) => setPair(i, 'match', e.target.value)} />
-                  <button type="button" className="h-10 w-10 shrink-0 rounded-lg text-ink-mute hover:bg-black/5 hover:text-bad-700" aria-label={`Remove pair ${i + 1}`} onClick={() => setPairs(pairs.filter((_, j) => j !== i))}>✕</button>
+                  <input className="input" placeholder="Arti" aria-label={`Arti ${i + 1}`} value={p.match} onChange={(e) => setPair(i, 'match', e.target.value)} />
+                  <button type="button" className="h-10 w-10 shrink-0 rounded-lg text-ink-mute hover:bg-black/5 hover:text-bad-700" aria-label={`Hapus pasangan ${i + 1}`} onClick={() => setPairs(pairs.filter((_, j) => j !== i))}>✕</button>
                 </div>
               ))}
             </div>
           </div>
         )}
-        {!isMemory && <p className="text-sm text-ink-soft card p-4">{f.type === 'whats_missing' ? 'Rounds for this game come with the seed data. An in-app round editor is not available yet.' : 'Content editing for this game type will be added with its engine. You can still create the game and keep it as Coming soon.'}</p>}
+        {!isMemory && <p className="text-sm text-ink-soft card p-4">{f.type === 'whats_missing' ? 'Ronde game ini berasal dari data bawaan. Editor ronde di dalam aplikasi belum tersedia.' : 'Editor konten untuk tipe game ini akan ditambahkan bersama game-nya. Kamu tetap bisa membuat game dan membiarkannya berstatus Segera hadir.'}</p>}
 
         {errs.length > 0 && <ul className="text-sm text-bad-700 space-y-1" role="alert">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}
-        <div className="flex gap-2"><Button type="submit" loading={saving}>{isNew ? 'Create game' : 'Save changes'}</Button><Button type="button" variant="ghost" onClick={() => nav('/admin/games')}>Cancel</Button></div>
+        <div className="flex gap-2"><Button type="submit" loading={saving}>{isNew ? 'Buat game' : 'Simpan perubahan'}</Button><Button type="button" variant="ghost" onClick={() => nav('/admin/games')}>Batal</Button></div>
       </form>
     </>
   )

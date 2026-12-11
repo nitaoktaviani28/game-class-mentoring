@@ -4,7 +4,7 @@ import { GameCard } from '../components/GameCard'
 import { EmptyState, ErrorState, Loading, PageHeader, Section, Stat, Table, Td, Badge } from '../components/ui'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { avg, fmtDate, fmtDuration } from '../lib/format'
+import { avg, fmtDate, fmtDuration, statusLabel } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 
 export default function Home({ gamesOnly = false }: { gamesOnly?: boolean }) {
@@ -32,23 +32,23 @@ export default function Home({ gamesOnly = false }: { gamesOnly?: boolean }) {
   return (
     <>
       <PageHeader
-        title={gamesOnly ? 'Games' : `Welcome, ${first}`}
-        subtitle={gamesOnly ? 'Pick a game and start playing.' : 'Pick up where you left off, or try something new.'}
+        title={gamesOnly ? 'Game' : `Halo, ${first}`}
+        subtitle={gamesOnly ? 'Pilih game dan mulai bermain.' : 'Lanjutkan permainanmu, atau coba yang baru.'}
       />
 
       {!gamesOnly && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
-          <Stat label="Games played" value={done.length} />
-          <Stat label="Best score" value={done.length ? Math.max(...done.map((s) => s.score)) : '–'} />
-          <Stat label="Average score" value={done.length ? avg(done.map((s) => s.score)) : '–'} />
-          <Stat label="Fastest clear" value={done.length ? fmtDuration(Math.min(...done.map((s) => s.duration_seconds ?? Infinity))) : '–'} />
+          <Stat label="Game dimainkan" value={done.length} />
+          <Stat label="Skor terbaik" value={done.length ? Math.max(...done.map((s) => s.score)) : '–'} />
+          <Stat label="Skor rata-rata" value={done.length ? avg(done.map((s) => s.score)) : '–'} />
+          <Stat label="Selesai tercepat" value={done.length ? fmtDuration(Math.min(...done.map((s) => s.duration_seconds ?? Infinity))) : '–'} />
         </div>
       )}
 
-      <Section title={gamesOnly ? 'All games' : 'Available games'}>
+      <Section title={gamesOnly ? 'Semua game' : 'Game tersedia'}>
         {topics.length > 1 && (
-          <div className="flex gap-1.5 mb-4 flex-wrap" role="tablist" aria-label="Topics">
-            {[['all', 'All topics'], ...topics].map(([slug, name]) => (
+          <div className="flex gap-1.5 mb-4 flex-wrap" role="tablist" aria-label="Topik">
+            {[['all', 'Semua topik'], ...topics].map(([slug, name]) => (
               <button key={slug} role="tab" aria-selected={topic === slug} onClick={() => setTopic(slug)}
                 className={`h-8 px-3 rounded-full text-[13px] font-medium border transition-colors ${topic === slug ? 'bg-ink text-white border-ink' : 'bg-white text-ink-soft border-line-strong hover:border-ink-mute'}`}>
                 {name}
@@ -57,7 +57,7 @@ export default function Home({ gamesOnly = false }: { gamesOnly?: boolean }) {
           </div>
         )}
         {games.loading ? <Loading /> : games.error ? <ErrorState message={games.error} onRetry={games.reload} /> :
-          visible.length === 0 ? <EmptyState title="No games yet" body="Your instructor hasn't added any games to this topic." /> : (
+          visible.length === 0 ? <EmptyState title="Belum ada game" body="Instrukturmu belum menambahkan game di topik ini." /> : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {visible.map((g) => <GameCard key={g.id} game={g} best={bestByGame.get(g.id)} />)}
             </div>
@@ -65,10 +65,10 @@ export default function Home({ gamesOnly = false }: { gamesOnly?: boolean }) {
       </Section>
 
       {!gamesOnly && (
-        <Section title="Recent activity" action={<Link to="/results" className="text-sm text-brand-600 hover:underline">View all</Link>}>
+        <Section title="Aktivitas terbaru" action={<Link to="/results" className="text-sm text-brand-600 hover:underline">Lihat semua</Link>}>
           {sessions.loading ? <Loading /> : sessions.error ? <ErrorState message={sessions.error} onRetry={sessions.reload} /> :
-            (sessions.data ?? []).length === 0 ? <EmptyState title="No games played yet" body="Your scores and history will show up here after your first game." /> : (
-              <Table head={['Game', 'When', 'Score', 'Time', 'Status']}>
+            (sessions.data ?? []).length === 0 ? <EmptyState title="Belum ada game yang dimainkan" body="Skor dan riwayatmu akan muncul di sini setelah game pertamamu." /> : (
+              <Table head={['Game', 'Kapan', 'Skor', 'Durasi', 'Status']}>
                 {sessions.data!.slice(0, 5).map((s) => (
                   <tr key={s.id}>
                     <Td><Link to={`/results/${s.id}`} className="font-medium hover:text-brand-600">{s.games?.title}</Link></Td>
@@ -87,5 +87,5 @@ export default function Home({ gamesOnly = false }: { gamesOnly?: boolean }) {
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  return <Badge tone={status === 'completed' ? 'ok' : status === 'in_progress' ? 'warn' : 'neutral'}>{status.replace('_', ' ')}</Badge>
+  return <Badge tone={status === 'completed' ? 'ok' : status === 'in_progress' ? 'warn' : 'neutral'}>{statusLabel(status)}</Badge>
 }

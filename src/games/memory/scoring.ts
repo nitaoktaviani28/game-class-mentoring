@@ -1,9 +1,9 @@
 import type { MemoryDifficulty } from '../../lib/types'
 
 export const DIFFICULTIES: Record<MemoryDifficulty, { label: string; pairs: number; multiplier: number; hint: string }> = {
-  easy: { label: 'Easy', pairs: 4, multiplier: 1, hint: '4 pairs · 8 cards' },
-  medium: { label: 'Medium', pairs: 6, multiplier: 1.25, hint: '6 pairs · 12 cards' },
-  hard: { label: 'Hard', pairs: 8, multiplier: 1.5, hint: '8 pairs · 16 cards' },
+  easy: { label: 'Mudah', pairs: 4, multiplier: 1, hint: '4 pasang · 8 kartu' },
+  medium: { label: 'Sedang', pairs: 6, multiplier: 1.25, hint: '6 pasang · 12 kartu' },
+  hard: { label: 'Sulit', pairs: 8, multiplier: 1.5, hint: '8 pasang · 16 kartu' },
 }
 
 export const SCORING = { perPair: 100, mistakePenalty: 10, parSecondsPerPair: 10, bonusPerSecond: 2 }

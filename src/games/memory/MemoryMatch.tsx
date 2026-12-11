@@ -144,15 +144,15 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
   if (phase === 'intro') {
     return (
       <div className="card p-6 sm:p-8 max-w-2xl mx-auto">
-        <h2 className="text-lg font-semibold">How to play</h2>
+        <h2 className="text-lg font-semibold">Cara bermain</h2>
         <ol className="mt-3 space-y-2 text-sm text-ink-soft">
-          <li className="flex gap-3"><Step n={1} />Flip two cards. Each term has a matching meaning.</li>
-          <li className="flex gap-3"><Step n={2} />Matches stay open. Misses flip back after a moment.</li>
-          <li className="flex gap-3"><Step n={3} />Clear the board with few misses, and fast, for a higher score.</li>
+          <li className="flex gap-3"><Step n={1} />Balik dua kartu. Setiap istilah punya arti yang cocok.</li>
+          <li className="flex gap-3"><Step n={2} />Kartu yang cocok tetap terbuka. Yang tidak cocok akan terbalik lagi.</li>
+          <li className="flex gap-3"><Step n={3} />Selesaikan papan dengan sedikit salah dan secepat mungkin untuk skor lebih tinggi.</li>
         </ol>
         <div className="mt-6">
-          <div className="label mb-2">Difficulty</div>
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Difficulty">
+          <div className="label mb-2">Tingkat kesulitan</div>
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tingkat kesulitan">
             {available.map((d) => (
               <button key={d} role="radio" aria-checked={difficulty === d} onClick={() => setDifficulty(d)}
                 className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${difficulty === d ? 'border-brand-500 bg-brand-50' : 'border-line-strong bg-white hover:border-ink-mute'}`}>
@@ -163,14 +163,14 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
           </div>
         </div>
         <details className="mt-5 text-sm text-ink-soft">
-          <summary className="cursor-pointer hover:text-ink">How scoring works</summary>
+          <summary className="cursor-pointer hover:text-ink">Cara penilaian</summary>
           <p className="mt-2">
-            +{SCORING.perPair} per pair, −{SCORING.mistakePenalty} per miss, +{SCORING.bonusPerSecond} per second under {SCORING.parSecondsPerPair}s × pairs.
-            Multiplied by ×{DIFFICULTIES[difficulty].multiplier} on {DIFFICULTIES[difficulty].label}.
+            +{SCORING.perPair} per pasangan, −{SCORING.mistakePenalty} per salah, +{SCORING.bonusPerSecond} per detik di bawah {SCORING.parSecondsPerPair}s × jumlah pasangan.
+            Dikalikan ×{DIFFICULTIES[difficulty].multiplier} pada tingkat {DIFFICULTIES[difficulty].label}.
           </p>
         </details>
-        {startError && <p className="mt-4 text-sm text-bad-700" role="alert">Could not start: {startError}</p>}
-        <Button className="mt-6 w-full sm:w-auto" onClick={start} loading={starting}>Start game</Button>
+        {startError && <p className="mt-4 text-sm text-bad-700" role="alert">Gagal memulai: {startError}</p>}
+        <Button className="mt-6 w-full sm:w-auto" onClick={start} loading={starting}>Mulai game</Button>
       </div>
     )
   }
@@ -178,16 +178,16 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
   return (
     <div className="max-w-3xl mx-auto">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mb-4">
-        <Metric label="Time" value={fmtDuration(elapsed)} />
-        <Metric label="Moves" value={moves} />
-        <Metric label="Score" value={Math.max(0, liveScore)} />
+        <Metric label="Waktu" value={fmtDuration(elapsed)} />
+        <Metric label="Langkah" value={moves} />
+        <Metric label="Skor" value={Math.max(0, liveScore)} />
         <div className="flex-1 min-w-[140px]">
-          <div className="flex justify-between text-xs text-ink-mute mb-1"><span>Pairs</span><span className="tabular-nums">{matched.length} / {totalPairs}</span></div>
+          <div className="flex justify-between text-xs text-ink-mute mb-1"><span>Pasangan</span><span className="tabular-nums">{matched.length} / {totalPairs}</span></div>
           <div className="h-1.5 rounded-full bg-black/10 overflow-hidden" role="progressbar" aria-valuenow={matched.length} aria-valuemax={totalPairs}>
             <div className="h-full bg-brand-500 transition-all duration-300" style={{ width: `${(matched.length / totalPairs) * 100}%` }} />
           </div>
         </div>
-        <Button variant="secondary" size="sm" onClick={restart} loading={starting}>Restart</Button>
+        <Button variant="secondary" size="sm" onClick={restart} loading={starting}>Ulangi</Button>
       </div>
 
       <div className="grid grid-cols-4 gap-2 sm:gap-3">
@@ -197,7 +197,7 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
           const isWrong = wrong.includes(i)
           return (
             <button key={c.key} onClick={() => flip(i)} disabled={isMatched}
-              aria-label={open ? `${c.kind === 'term' ? 'Term' : 'Meaning'}: ${c.text}` : 'Hidden card'}
+              aria-label={open ? `${c.kind === 'term' ? 'Istilah' : 'Arti'}: ${c.text}` : 'Kartu tertutup'}
               className="flip aspect-[4/5] sm:aspect-[5/4] w-full rounded-xl focus-visible:ring-offset-2">
               <div className={`flip-inner h-full w-full ${open ? 'is-open' : ''} ${isWrong ? 'shake' : ''}`}>
                 <div className="flip-face rounded-xl bg-ink grid place-items-center border border-ink hover:bg-[#2a2a30] transition-colors">
@@ -205,7 +205,7 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
                 </div>
                 <div className={`flip-face flip-back rounded-xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center text-center transition-colors
                   ${isMatched ? 'bg-ok-50 border-ok-500' : isWrong ? 'bg-bad-50 border-bad-500' : c.kind === 'term' ? 'bg-white border-brand-500' : 'bg-brand-50 border-brand-100'}`}>
-                  <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-medium mb-0.5 ${isMatched ? 'text-ok-700' : 'text-ink-mute'}`}>{c.kind === 'term' ? 'Term' : 'Meaning'}</span>
+                  <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-medium mb-0.5 ${isMatched ? 'text-ok-700' : 'text-ink-mute'}`}>{c.kind === 'term' ? 'Istilah' : 'Arti'}</span>
                   <span className="text-[11px] sm:text-sm font-medium leading-tight break-words hyphens-auto">{c.text}</span>
                 </div>
               </div>
@@ -214,7 +214,7 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
         })}
       </div>
       <p className="mt-4 text-xs text-ink-mute text-center" aria-live="polite">
-        {wrong.length ? 'Not a match — try again' : matched.length === totalPairs ? 'All pairs matched!' : <><Badge tone="neutral">Tip</Badge> <span className="ml-1">Timer starts on your first flip.</span></>}
+        {wrong.length ? 'Tidak cocok — coba lagi' : matched.length === totalPairs ? 'Semua pasangan cocok!' : <><Badge tone="neutral">Tips</Badge> <span className="ml-1">Waktu mulai berjalan saat kartu pertama dibalik.</span></>}
       </p>
     </div>
   )

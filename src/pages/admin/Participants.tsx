@@ -25,16 +25,16 @@ export default function Participants() {
 
   return (
     <>
-      <PageHeader title="Participants" subtitle="Everyone registered on the platform." />
-      <input className="input max-w-xs mb-4" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search participants" />
+      <PageHeader title="Peserta" subtitle="Semua yang terdaftar di platform." />
+      <input className="input max-w-xs mb-4" placeholder="Cari nama atau email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari peserta" />
       {loading ? <Loading /> : error ? <ErrorState message={error} onRetry={reload} /> :
-        rows.length === 0 ? <EmptyState title={q ? 'No matches' : 'No participants yet'} body={q ? 'Try a different search.' : 'Participants appear after they register.'} /> : (
-          <Table head={['Name', 'Email', 'Role', 'Sessions', 'Avg score', 'Best', 'Last played', 'Joined']}>
+        rows.length === 0 ? <EmptyState title={q ? 'Tidak ada hasil' : 'Belum ada peserta'} body={q ? 'Coba kata kunci lain.' : 'Peserta muncul setelah mereka mendaftar.'} /> : (
+          <Table head={['Nama', 'Email', 'Peran', 'Sesi', 'Rata-rata', 'Terbaik', 'Terakhir main', 'Bergabung']}>
             {rows.map(({ p, plays, avg: a, best, last }) => (
               <tr key={p.id}>
                 <Td className="font-medium">{p.full_name || '–'}</Td>
                 <Td className="text-ink-soft">{p.email}</Td>
-                <Td>{p.role === 'admin' ? <Badge tone="grape">Instructor</Badge> : <Badge>Participant</Badge>}</Td>
+                <Td>{p.role === 'admin' ? <Badge tone="grape">Instruktur</Badge> : <Badge>Peserta</Badge>}</Td>
                 <Td className="tabular-nums">{plays > 0 ? <Link className="text-brand-600 hover:underline" to={`/admin/sessions?user=${p.id}`}>{plays}</Link> : 0}</Td>
                 <Td className="tabular-nums">{best == null ? '–' : a}</Td>
                 <Td className="tabular-nums">{best ?? '–'}</Td>
