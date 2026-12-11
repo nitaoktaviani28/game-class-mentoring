@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -148,5 +149,18 @@ export function Logo({ className = '' }: { className?: string }) {
       </svg>
       Docker Playground
     </span>
+  )
+}
+
+export function Crumbs({ items }: { items: { label: string; to?: string }[] }) {
+  return (
+    <nav aria-label="Breadcrumb" className="text-sm text-ink-mute flex items-center gap-1.5 mb-3">
+      {items.map((it, i) => (
+        <span key={it.label} className="flex items-center gap-1.5">
+          {i > 0 && <span aria-hidden>/</span>}
+          {it.to ? <Link to={it.to} className="hover:text-ink">{it.label}</Link> : <span className="text-ink-soft">{it.label}</span>}
+        </span>
+      ))}
+    </nav>
   )
 }

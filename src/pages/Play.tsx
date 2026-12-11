@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Badge, Button, EmptyState, ErrorState, Loading } from '../components/ui'
+import { GameArt } from '../components/GameArt'
+import { Badge, Button, Crumbs, EmptyState, ErrorState, Loading } from '../components/ui'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { fmtDuration } from '../lib/format'
@@ -83,9 +84,14 @@ function GameStage({ game }: { game: Game }) {
   return (
     <>
       <div className="mb-6 max-w-3xl mx-auto">
-        <Link to={back} className="text-sm text-ink-soft hover:text-ink">← {preview ? 'Sign in' : 'All games'}</Link>
-        <h1 className="mt-2 text-2xl font-semibold">{game.title}</h1>
-        <p className="text-ink-soft">{game.description}</p>
+        <Crumbs items={[{ label: 'Games', to: back }, { label: game.title }]} />
+        <div className="flex items-center gap-4">
+          <GameArt type={game.type} className="hidden sm:block w-28 h-16 rounded-lg border border-line shrink-0" />
+          <div>
+            <h1 className="text-2xl font-semibold">{game.title}</h1>
+            <p className="text-ink-soft">{game.description}</p>
+          </div>
+        </div>
         {preview && <p className="mt-3 text-sm rounded-lg bg-warn-50 text-warn-700 px-3 py-2">Preview mode: no account, no saved results.</p>}
       </div>
       <MemoryMatch key={round} pairs={pairs} onStart={onStart} onComplete={onComplete}

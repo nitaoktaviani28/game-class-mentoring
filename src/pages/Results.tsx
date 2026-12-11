@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { Badge, EmptyState, ErrorState, Loading, PageHeader, Stat, Table, Td } from '../components/ui'
+import { Badge, Crumbs, EmptyState, ErrorState, Loading, PageHeader, Stat, Table, Td } from '../components/ui'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { fmtDate, fmtDuration } from '../lib/format'
@@ -44,7 +44,7 @@ export function SessionDetail({ backTo }: { backTo: string }) {
   const x = s.data
   return (
     <>
-      <Link to={backTo} className="text-sm text-ink-soft hover:text-ink">← Back</Link>
+      <Crumbs items={[{ label: backTo.startsWith('/admin') ? 'Sessions' : 'My results', to: backTo }, { label: x.games?.title ?? 'Session' }]} />
       <PageHeader title={x.games?.title ?? 'Game session'} subtitle={`${x.profiles?.full_name || x.profiles?.email || ''} · ${fmtDate(x.started_at)}`.replace(/^ · /, '')} actions={<StatusBadge status={x.status} />} />
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-8">
         <Stat label="Score" value={x.score} />

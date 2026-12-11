@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Button, ErrorState, Field, Loading, PageHeader } from '../../components/ui'
+import { useNavigate, useParams } from 'react-router-dom'
+import { Button, Crumbs, ErrorState, Field, Loading, PageHeader } from '../../components/ui'
 import { api } from '../../lib/api'
 import type { Game, GameLevel, GameStatus, GameType, MemoryPair } from '../../lib/types'
 import { useAsync } from '../../lib/useAsync'
@@ -63,7 +63,7 @@ export default function GameEditor() {
 
   return (
     <>
-      <Link to="/admin/games" className="text-sm text-ink-soft hover:text-ink">← Games</Link>
+      <Crumbs items={[{ label: 'Games', to: '/admin/games' }, { label: isNew ? 'New game' : 'Edit game' }]} />
       <PageHeader title={isNew ? 'New game' : 'Edit game'} />
       <form onSubmit={save} className="space-y-6 max-w-2xl" noValidate>
         <div className="card p-5 grid sm:grid-cols-2 gap-4">
