@@ -41,7 +41,7 @@ export const api = {
   sessionAnswers: (id: string) => req<GameAnswer[]>('GET', `/sessions/${id}/answers`),
   listProfiles: () => req<Profile[]>('GET', '/profiles'),
 
-  getQuestions: (gameId: string) => req<RoundQuestion[]>('GET', `/games/${gameId}/questions`),
+  getQuestions: (gameId: string, level: string) => req<RoundQuestion[]>('GET', `/games/${gameId}/questions?level=${level}`),
   answerQuestion: (sessionId: string, questionId: string, answer: string[], seconds: number) =>
     req<AnswerFeedback>('POST', `/sessions/${sessionId}/answer`, { question_id: questionId, answer, seconds }),
   completeSession: (sessionId: string) => req<GameSession>('POST', `/sessions/${sessionId}/complete`, {}),

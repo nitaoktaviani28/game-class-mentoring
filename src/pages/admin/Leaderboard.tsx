@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { EmptyState, ErrorState, Loading, PageHeader, Table, Td } from '../../components/ui'
 import { api } from '../../lib/api'
 import { diffLabel, fmtDuration } from '../../lib/format'
+import { LEVELS, LEVEL_IDS } from '../../lib/levels'
 import { useAsync } from '../../lib/useAsync'
 
 export default function Leaderboard() {
@@ -10,17 +11,18 @@ export default function Leaderboard() {
     return { games: games.filter((g) => g.status === 'available'), sessions }
   }, [])
   const [gameId, setGameId] = useState('')
+  const [level, setLevel] = useState('all')
   const selected = gameId || data?.games[0]?.id
 
   const rows = useMemo(() => {
     if (!data || !selected) return []
     const best = new Map<string, (typeof data.sessions)[number]>()
-    data.sessions.filter((s) => s.game_id === selected && s.status === 'completed').forEach((s) => {
+    data.sessions.filter((s) => s.game_id === selected && s.status === 'completed' && (level === 'all' || s.difficulty === level)).forEach((s) => {
       const cur = best.get(s.user_id)
       if (!cur || s.score > cur.score || (s.score === cur.score && (s.duration_seconds ?? 1e9) < (cur.duration_seconds ?? 1e9))) best.set(s.user_id, s)
     })
     return [...best.values()].sort((a, b) => b.score - a.score || (a.duration_seconds ?? 1e9) - (b.duration_seconds ?? 1e9))
-  }, [data, selected])
+  }, [data, selected, level])
 
   return (
     <>
@@ -29,6 +31,10 @@ export default function Leaderboard() {
         <>
           <select className="input w-auto mb-4" value={selected} onChange={(e) => setGameId(e.target.value)} aria-label="Game">
             {data.games.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+          </select>
+          <select className="input w-auto mb-4 ml-2" value={level} onChange={(e) => setLevel(e.target.value)} aria-label="Level">
+            <option value="all">Semua level</option>
+            {LEVEL_IDS.map((l) => <option key={l} value={l}>{LEVELS[l].label}</option>)}
           </select>
           {rows.length === 0 ? <EmptyState title="Belum ada permainan selesai" body="Skor muncul setelah peserta menyelesaikan game ini." /> : (
             <Table head={['Peringkat', 'Peserta', 'Skor', 'Durasi', 'Langkah', 'Level']}>

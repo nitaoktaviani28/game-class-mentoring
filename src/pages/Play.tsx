@@ -5,7 +5,7 @@ import { Badge, Button, Crumbs, EmptyState, ErrorState, Loading } from '../compo
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { fmtDuration } from '../lib/format'
-import type { Game, MemoryResult } from '../lib/types'
+import type { Game, MemoryDifficulty, MemoryResult } from '../lib/types'
 import { useAsync } from '../lib/useAsync'
 import { MemoryMatch } from '../games/memory/MemoryMatch'
 import { DIFFICULTIES } from '../games/memory/scoring'
@@ -111,7 +111,7 @@ function GameStage({ game }: { game: Game }) {
       </div>
       {game.type === 'memory_match'
         ? <MemoryStage key={round} game={game} onStart={startSession} onComplete={completeMemory} onAbandon={abandon} />
-        : <MissingStage key={round} game={game} onStart={() => startSession()} onComplete={completeMissing} onAbandon={() => abandon()} sessionId={sessionId} />}
+        : <MissingStage key={round} game={game} onStart={startSession} onComplete={completeMissing} onAbandon={() => abandon()} sessionId={sessionId} />}
     </>
   )
 }
@@ -119,20 +119,23 @@ function GameStage({ game }: { game: Game }) {
 function MemoryStage({ game, onStart, onComplete, onAbandon }: {
   game: Game; onStart: (d: string) => Promise<void>; onComplete: (r: MemoryResult) => void; onAbandon: (p: Partial<MemoryResult>) => void
 }) {
-  const pairs = game.config.pairs ?? []
-  if (pairs.length < 4) return <EmptyState title="Konten belum cukup" body="Game ini butuh minimal 4 pasangan. Instruktur dapat menambahkannya di editor game." />
-  return <MemoryMatch pairs={pairs} onStart={onStart} onComplete={onComplete} onAbandon={onAbandon} />
+  const levels = game.config.levels
+  const pools = { sesi1: levels?.sesi1?.pairs ?? [], sesi2: levels?.sesi2?.pairs ?? [] }
+  if (pools.sesi1.length < 4 || pools.sesi2.length < 4) return <EmptyState title="Konten belum cukup" body="Tiap sesi butuh minimal 4 pasangan. Instruktur dapat menambahkannya di editor game." />
+  return <MemoryMatch pools={pools} onStart={onStart} onComplete={onComplete} onAbandon={onAbandon} />
 }
 
 function MissingStage({ game, onStart, onComplete, onAbandon, sessionId }: {
-  game: Game; onStart: () => Promise<void>; onComplete: (s: MissingSummary) => void; onAbandon: () => void; sessionId: { current: string | null }
+  game: Game; onStart: (level: string) => Promise<void>; onComplete: (s: MissingSummary) => void; onAbandon: () => void; sessionId: { current: string | null }
 }) {
-  const qs = useAsync(() => api.getQuestions(game.id), [game.id])
-  if (qs.loading) return <Loading />
-  if (qs.error) return <ErrorState message={qs.error} onRetry={qs.reload} />
-  if (!qs.data?.length) return <EmptyState title="Belum ada ronde" body="Game ini belum punya soal. Instruktur perlu menambahkannya dulu." />
+  async function start(level: MemoryDifficulty) {
+    const qs = await api.getQuestions(game.id, level)
+    if (!qs.length) return qs
+    await onStart(level)
+    return qs
+  }
   return (
-    <WhatsMissing questions={qs.data} onStart={onStart} onComplete={onComplete} onAbandon={onAbandon}
+    <WhatsMissing onStart={start} onComplete={onComplete} onAbandon={onAbandon}
       onAnswer={(qid, answer, seconds) => api.answerQuestion(sessionId.current!, qid, answer, seconds)} />
   )
 }

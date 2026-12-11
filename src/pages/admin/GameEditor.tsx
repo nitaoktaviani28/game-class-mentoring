@@ -2,12 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button, Crumbs, ErrorState, Field, Loading, PageHeader } from '../../components/ui'
 import { api } from '../../lib/api'
-import type { Game, GameLevel, GameStatus, GameType, MemoryPair } from '../../lib/types'
+import { LEVELS, LEVEL_IDS } from '../../lib/levels'
+import type { Game, GameLevel, GameStatus, GameType, MemoryDifficulty, MemoryPair } from '../../lib/types'
 import { useAsync } from '../../lib/useAsync'
 
 const TYPES: [GameType, string][] = [
   ['memory_match', 'Kartu Pasangan'], ['whats_missing', 'Apa yang Hilang?'], ['odd_one_out', 'Cari yang Beda'], ['bingo', 'Bingo'], ['scenario_cards', 'Kartu Skenario'],
 ]
+type Pools = Record<MemoryDifficulty, MemoryPair[]>
+const readPools = (c: Game['config']): Pools => ({ sesi1: c.levels?.sesi1?.pairs ?? [], sesi2: c.levels?.sesi2?.pairs ?? [] })
 const PLAYABLE: GameType[] = ['memory_match', 'whats_missing']
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
@@ -21,14 +24,14 @@ export default function GameEditor() {
   }, [id])
 
   const [f, setF] = useState({ title: '', description: '', topic_id: '', type: 'memory_match' as GameType, difficulty: 'Beginner' as GameLevel, duration_min: 5, status: 'coming_soon' as GameStatus })
-  const [pairs, setPairs] = useState<MemoryPair[]>([])
+  const [pools, setPools] = useState<Pools>({ sesi1: [], sesi2: [] })
   const [errs, setErrs] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!data) return
     const g = data.game
-    if (g) { setF({ title: g.title, description: g.description, topic_id: g.topic_id, type: g.type, difficulty: g.difficulty, duration_min: g.duration_min, status: g.status }); setPairs(g.config.pairs ?? []) }
+    if (g) { setF({ title: g.title, description: g.description, topic_id: g.topic_id, type: g.type, difficulty: g.difficulty, duration_min: g.duration_min, status: g.status }); setPools(readPools(g.config)) }
     else setF((p) => ({ ...p, topic_id: p.topic_id || data.topics[0]?.id || '' }))
   }, [data])
 
@@ -38,7 +41,7 @@ export default function GameEditor() {
 
   const isMemory = f.type === 'memory_match'
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }))
-  const setPair = (i: number, k: 'term' | 'match', v: string) => setPairs(pairs.map((p, j) => (j === i ? { ...p, [k]: v } : p)))
+  const setPair = (l: MemoryDifficulty, i: number, k: 'term' | 'match', v: string) => setPools({ ...pools, [l]: pools[l].map((p, j) => (j === i ? { ...p, [k]: v } : p)) })
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -47,15 +50,18 @@ export default function GameEditor() {
     if (!f.topic_id) problems.push('Pilih topik (buat dulu di halaman Game).')
     if (f.duration_min < 1 || f.duration_min > 120) problems.push('Durasi harus antara 1 dan 120 menit.')
     if (isMemory) {
-      if (pairs.some((p) => !p.term.trim() || !p.match.trim())) problems.push('Setiap pasangan harus punya istilah dan arti.')
-      if (pairs.length < 4) problems.push('Kartu Pasangan butuh minimal 4 pasangan.')
+      LEVEL_IDS.forEach((l) => {
+        if (pools[l].some((p) => !p.term.trim() || !p.match.trim())) problems.push(`${LEVELS[l].short}: setiap pasangan harus punya istilah dan arti.`)
+        if (pools[l].length < 4) problems.push(`${LEVELS[l].short}: butuh minimal 4 pasangan.`)
+      })
     }
     if (f.status === 'available' && !PLAYABLE.includes(f.type)) problems.push('Tipe game ini belum bisa dimainkan; biarkan berstatus Segera hadir.')
     setErrs(problems)
     if (problems.length) return
     setSaving(true)
     try {
-      const config = isMemory ? { pairs: pairs.map((p, i) => ({ id: p.id || `p${i + 1}`, term: p.term.trim(), match: p.match.trim() })) } : (data!.game?.config ?? {})
+      const clean = (l: MemoryDifficulty) => ({ pairs: pools[l].map((p, i) => ({ id: p.id || `${l}-${i + 1}`, term: p.term.trim(), match: p.match.trim() })) })
+      const config = isMemory ? { levels: { sesi1: clean('sesi1'), sesi2: clean('sesi2') } } : (data!.game?.config ?? {})
       const payload: Partial<Game> = { ...f, title: f.title.trim(), config, ...(isNew ? { slug: `${slugify(f.title)}-${Math.random().toString(36).slice(2, 6)}` } : { id }) }
       await api.saveGame(payload)
       nav('/admin/games')
@@ -85,24 +91,24 @@ export default function GameEditor() {
           </Field>
         </div>
 
-        {isMemory && (
-          <div className="card p-5">
+        {isMemory && LEVEL_IDS.map((l) => (
+          <div key={l} className="card p-5">
             <div className="flex items-center justify-between mb-3">
-              <div><div className="font-medium text-sm">Pasangan kartu</div><div className="text-xs text-ink-mute">{pairs.length} pasang · tingkat kesulitan memakai 4 / 6 / 8 pasang</div></div>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setPairs([...pairs, { id: `p${Date.now()}`, term: '', match: '' }])}>Tambah pasangan</Button>
+              <div><div className="font-medium text-sm">Pasangan kartu · {LEVELS[l].label}</div><div className="text-xs text-ink-mute">{pools[l].length} pasang · {LEVELS[l].topics}</div></div>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setPools({ ...pools, [l]: [...pools[l], { id: `${l}-${Date.now()}`, term: '', match: '' }] })}>Tambah pasangan</Button>
             </div>
             <div className="space-y-2">
-              {pairs.map((p, i) => (
+              {pools[l].map((p, i) => (
                 <div key={p.id} className="flex gap-2 items-center">
-                  <input className="input" placeholder="Istilah" aria-label={`Istilah ${i + 1}`} value={p.term} onChange={(e) => setPair(i, 'term', e.target.value)} />
+                  <input className="input" placeholder="Istilah" aria-label={`Istilah ${i + 1}`} value={p.term} onChange={(e) => setPair(l, i, 'term', e.target.value)} />
                   <span className="text-ink-mute">↔</span>
-                  <input className="input" placeholder="Arti" aria-label={`Arti ${i + 1}`} value={p.match} onChange={(e) => setPair(i, 'match', e.target.value)} />
-                  <button type="button" className="h-10 w-10 shrink-0 rounded-lg text-ink-mute hover:bg-black/5 hover:text-bad-700" aria-label={`Hapus pasangan ${i + 1}`} onClick={() => setPairs(pairs.filter((_, j) => j !== i))}>✕</button>
+                  <input className="input" placeholder="Arti" aria-label={`Arti ${i + 1}`} value={p.match} onChange={(e) => setPair(l, i, 'match', e.target.value)} />
+                  <button type="button" className="h-10 w-10 shrink-0 rounded-lg text-ink-mute hover:bg-black/5 hover:text-bad-700" aria-label={`Hapus pasangan ${i + 1}`} onClick={() => setPools({ ...pools, [l]: pools[l].filter((_, j) => j !== i) })}>✕</button>
                 </div>
               ))}
             </div>
           </div>
-        )}
+        ))}
         {!isMemory && <p className="text-sm text-ink-soft card p-4">{f.type === 'whats_missing' ? 'Ronde game ini berasal dari data bawaan. Editor ronde di dalam aplikasi belum tersedia.' : 'Editor konten untuk tipe game ini akan ditambahkan bersama game-nya. Kamu tetap bisa membuat game dan membiarkannya berstatus Segera hadir.'}</p>}
 
         {errs.length > 0 && <ul className="text-sm text-bad-700 space-y-1" role="alert">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}

@@ -21,6 +21,8 @@ async function syncContent() {
   await q('CREATE TABLE IF NOT EXISTS app_meta (k VARCHAR(50) PRIMARY KEY, v VARCHAR(50) NOT NULL)')
   const [row] = await q("SELECT v FROM app_meta WHERE k = 'content_version'")
   if (row && Number(row.v) >= CONTENT_VERSION) return
+  const cols = await q("SHOW COLUMNS FROM questions LIKE 'level'")
+  if (!cols.length) await q("ALTER TABLE questions ADD COLUMN level VARCHAR(20) NOT NULL DEFAULT 'sesi1'")
   await q('UPDATE topics SET name = ?, description = ? WHERE slug = ?', [TOPIC.name, TOPIC.description, TOPIC.slug])
   for (const [slug, g] of Object.entries(GAMES)) {
     await q('UPDATE games SET title = ?, description = ? WHERE slug = ?', [g.title, g.description, slug])
@@ -29,9 +31,10 @@ async function syncContent() {
   const [mg] = await q("SELECT id FROM games WHERE slug = 'whats-missing'")
   if (mg) {
     await q('DELETE FROM questions WHERE game_id = ?', [mg.id])
-    for (const [i, r] of WHATS_MISSING.entries())
-      await q('INSERT INTO questions (id, game_id, prompt, options, correct_index, explanation, sort_order) VALUES (?,?,?,?,0,?,?)',
-        [crypto.randomUUID(), mg.id, r.prompt, JSON.stringify({ sequence: r.sequence, answers: r.answers, choices: r.choices }), r.explanation, i])
+    for (const [level, rounds] of Object.entries(WHATS_MISSING))
+      for (const [i, r] of rounds.entries())
+        await q('INSERT INTO questions (id, game_id, prompt, options, correct_index, explanation, sort_order, level) VALUES (?,?,?,?,0,?,?,?)',
+          [crypto.randomUUID(), mg.id, r.prompt, JSON.stringify({ sequence: r.sequence, answers: r.answers, choices: r.choices }), r.explanation, i, level])
     await q("UPDATE games SET status = 'available' WHERE id = ?", [mg.id])
   }
   await q("INSERT INTO app_meta (k, v) VALUES ('content_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [String(CONTENT_VERSION)])
@@ -105,7 +108,7 @@ function validGame(b) {
   if (!['Beginner', 'Intermediate', 'Advanced'].includes(b.difficulty)) return 'Tingkat kesulitan tidak valid'
   if (!['available', 'coming_soon'].includes(b.status)) return 'Status tidak valid'
   if (b.status === 'available' && !['memory_match', 'whats_missing'].includes(b.type)) return 'Tipe game ini belum bisa dimainkan'
-  if (b.type === 'memory_match' && (b.config?.pairs?.length ?? 0) < 4) return 'Kartu Pasangan butuh minimal 4 pasangan'
+  if (b.type === 'memory_match' && !['sesi1', 'sesi2'].every((l) => (b.config?.levels?.[l]?.pairs?.length ?? 0) >= 4)) return 'Kartu Pasangan butuh minimal 4 pasangan di tiap sesi'
   return null
 }
 app.post('/api/games', auth, admin, wrap(async (req, res) => {
@@ -152,14 +155,15 @@ app.get('/api/sessions/:id/answers', auth, wrap(async (req, res) => {
 app.post('/api/sessions', auth, wrap(async (req, res) => {
   const [g] = await q('SELECT * FROM games WHERE id = ? AND status = ?', [req.body.game_id, 'available'])
   if (!g) return res.status(400).json({ error: 'Game belum tersedia' })
-  const difficulty = ['easy', 'medium', 'hard'].includes(req.body.difficulty) ? req.body.difficulty : null
+  const difficulty = ['sesi1', 'sesi2'].includes(req.body.difficulty) ? req.body.difficulty : 'sesi1'
   const id = crypto.randomUUID()
   await q('INSERT INTO game_sessions (id, user_id, game_id, topic_id, difficulty, details) VALUES (?,?,?,?,?,?)', [id, req.user.id, g.id, g.topic_id, difficulty, '{}'])
   res.json(sessionRow((await q(`${SESSION_SQL} WHERE s.id = ?`, [id]))[0]))
 }))
 
 // Scoring mirrors src/games/memory/scoring.ts. The server recomputes it, so clients cannot submit arbitrary scores.
-const DIFF = { easy: { pairs: 4, mult: 1 }, medium: { pairs: 6, mult: 1.25 }, hard: { pairs: 8, mult: 1.5 } }
+const DIFF = { sesi1: { pairs: 6, mult: 1 }, sesi2: { pairs: 8, mult: 1.5 } }
+const LEVEL_MULT = { sesi1: 1, sesi2: 1.5 }
 const computeScore = (pairs, mistakes, seconds, mult) =>
   Math.round(Math.max(0, pairs * 100 - mistakes * 10 + Math.max(0, pairs * 10 - seconds) * 2) * mult)
 
@@ -173,8 +177,9 @@ async function ownOpenSession(req, res) {
 app.post('/api/sessions/:id/finish', auth, wrap(async (req, res) => {
   const s = await ownOpenSession(req, res); if (!s) return
   const attempts = Array.isArray(req.body.attempts) ? req.body.attempts.slice(0, 500) : []
-  const d = DIFF[s.difficulty] ?? DIFF.easy
-  const pairs = Math.min(d.pairs, (s.config.pairs ?? []).length)
+  const d = DIFF[s.difficulty] ?? DIFF.sesi1
+  const pool = s.config.levels?.[s.difficulty]?.pairs ?? s.config.pairs ?? []
+  const pairs = Math.min(d.pairs, pool.length)
   const correct = attempts.filter((a) => a.correct).length
   if (correct !== pairs) return res.status(400).json({ error: 'Game belum diselesaikan' })
   const incorrect = attempts.length - correct
@@ -204,20 +209,21 @@ app.post('/api/sessions/:id/abandon', auth, wrap(async (req, res) => {
 // ---------- question games (What's Missing?) ----------
 // Questions are sent WITHOUT answers; each answer is graded here.
 app.get('/api/games/:id/questions', auth, wrap(async (req, res) => {
-  const rows = await q('SELECT id, prompt, options FROM questions WHERE game_id = ? ORDER BY RAND()', [req.params.id])
+  const level = ['sesi1', 'sesi2'].includes(req.query.level) ? req.query.level : 'sesi1'
+  const rows = await q('SELECT id, prompt, options FROM questions WHERE game_id = ? AND level = ? ORDER BY RAND()', [req.params.id, level])
   res.json(rows.map((r) => ({ id: r.id, prompt: r.prompt, sequence: r.options.sequence, choices: r.options.choices })))
 }))
 
 app.post('/api/sessions/:id/answer', auth, wrap(async (req, res) => {
   const s = await ownOpenSession(req, res); if (!s) return
-  const [qu] = await q('SELECT * FROM questions WHERE id = ? AND game_id = ?', [req.body.question_id, s.game_id])
+  const [qu] = await q('SELECT * FROM questions WHERE id = ? AND game_id = ? AND level = ?', [req.body.question_id, s.game_id, s.difficulty ?? 'sesi1'])
   if (!qu) return res.status(404).json({ error: 'Soal tidak ditemukan' })
   if ((await q('SELECT 1 FROM game_answers WHERE session_id = ? AND question_id = ?', [s.id, qu.id])).length) return res.status(409).json({ error: 'Soal sudah dijawab' })
   const expected = qu.options.answers
   const given = Array.isArray(req.body.answer) ? req.body.answer.map(String) : []
   const correct = given.length === expected.length && expected.every((e, i) => e === given[i])
   const seconds = Math.max(0, Math.min(600, Number(req.body.seconds) || 0))
-  const points = correct ? 100 + Math.max(0, 15 - Math.floor(seconds)) * 3 : 0
+  const points = correct ? Math.round((100 + Math.max(0, 15 - Math.floor(seconds)) * 3) * (LEVEL_MULT[s.difficulty] ?? 1)) : 0
   const [{ n }] = await q('SELECT COUNT(*) AS n FROM game_answers WHERE session_id = ?', [s.id])
   await q('INSERT INTO game_answers (id, session_id, question_id, answer, is_correct, seq) VALUES (?,?,?,?,?,?)',
     [crypto.randomUUID(), s.id, qu.id, JSON.stringify({ prompt: qu.prompt, given, expected, seconds: Math.round(seconds), points }), correct, n])
@@ -228,7 +234,7 @@ app.post('/api/sessions/:id/answer', auth, wrap(async (req, res) => {
 
 app.post('/api/sessions/:id/complete', auth, wrap(async (req, res) => {
   const s = await ownOpenSession(req, res); if (!s) return
-  const [{ total }] = await q('SELECT COUNT(*) AS total FROM questions WHERE game_id = ?', [s.game_id])
+  const [{ total }] = await q('SELECT COUNT(*) AS total FROM questions WHERE game_id = ? AND level = ?', [s.game_id, s.difficulty ?? 'sesi1'])
   const [{ answered }] = await q('SELECT COUNT(*) AS answered FROM game_answers WHERE session_id = ?', [s.id])
   if (answered < total) return res.status(400).json({ error: 'Belum semua soal dijawab' })
   const duration = Math.max(1, Math.round((Date.now() - new Date(s.started_at).getTime()) / 1000))

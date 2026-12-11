@@ -37,6 +37,7 @@ CREATE TABLE questions (
   correct_index INT NOT NULL DEFAULT 0,
   explanation TEXT NOT NULL,
   sort_order INT NOT NULL DEFAULT 0,
+  level VARCHAR(20) NOT NULL DEFAULT 'sesi1',
   FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
 );
 CREATE TABLE game_sessions (

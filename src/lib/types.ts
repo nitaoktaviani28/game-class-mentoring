@@ -3,13 +3,13 @@ export type GameType = 'memory_match' | 'whats_missing' | 'odd_one_out' | 'bingo
 export type GameStatus = 'available' | 'coming_soon'
 export type GameLevel = 'Beginner' | 'Intermediate' | 'Advanced'
 export type SessionStatus = 'in_progress' | 'completed' | 'abandoned'
-export type MemoryDifficulty = 'easy' | 'medium' | 'hard'
+export type MemoryDifficulty = 'sesi1' | 'sesi2'
 
 export interface Profile { id: string; full_name: string; email: string; role: Role; created_at: string }
 export interface Topic { id: string; slug: string; name: string; description: string }
 
 export interface MemoryPair { id: string; term: string; match: string }
-export interface MemoryConfig { pairs: MemoryPair[] }
+export interface MemoryConfig { levels: Record<MemoryDifficulty, { pairs: MemoryPair[] }> }
 
 export interface Game {
   id: string; topic_id: string; slug: string; title: string; description: string

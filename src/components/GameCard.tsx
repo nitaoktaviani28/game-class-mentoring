@@ -19,7 +19,9 @@ export function GameCard({ game, best }: { game: Game; best?: number }) {
         <h3 className={`mt-1 text-base font-semibold ${ready ? '' : 'text-ink-soft'}`}>{game.title}</h3>
         <p className="mt-1 text-sm text-ink-soft flex-1">{game.description}</p>
         <div className="mt-4 flex items-center gap-2 text-xs text-ink-mute">
-          <Badge tone={levelTone[game.difficulty]}>{levelLabel(game.difficulty)}</Badge>
+          {game.type === 'memory_match' || game.type === 'whats_missing'
+            ? <><Badge tone="ok">Sesi 1</Badge><Badge tone="grape">Sesi 2</Badge></>
+            : <Badge tone={levelTone[game.difficulty]}>{levelLabel(game.difficulty)}</Badge>}
           <span>~{game.duration_min} mnt</span>
           {best != null && <span className="ml-auto">Terbaik <b className="text-ink tabular-nums">{best}</b></span>}
         </div>

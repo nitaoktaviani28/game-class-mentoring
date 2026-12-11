@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { LevelPicker } from '../../components/LevelPicker'
 import { Button } from '../../components/ui'
 import { fmtDuration } from '../../lib/format'
-import type { AnswerFeedback, RoundQuestion } from '../../lib/types'
+import type { AnswerFeedback, MemoryDifficulty, RoundQuestion } from '../../lib/types'
 
 export interface MissingSummary { score: number; correct: number; incorrect: number; durationSeconds: number }
 
 interface Props {
-  questions: RoundQuestion[]
-  onStart: () => Promise<void>
+  /** Creates the session for the chosen level and returns that level's questions. */
+  onStart: (level: MemoryDifficulty) => Promise<RoundQuestion[]>
   onAnswer: (questionId: string, answer: string[], seconds: number) => Promise<AnswerFeedback>
   onComplete: (s: MissingSummary) => void
   onAbandon?: () => void
@@ -19,7 +20,9 @@ const shuffle = <T,>(xs: T[]) => {
   return a
 }
 
-export function WhatsMissing({ questions, onStart, onAnswer, onComplete, onAbandon }: Props) {
+export function WhatsMissing({ onStart, onAnswer, onComplete, onAbandon }: Props) {
+  const [level, setLevel] = useState<MemoryDifficulty>('sesi1')
+  const [questions, setQuestions] = useState<RoundQuestion[]>([])
   const [phase, setPhase] = useState<'intro' | 'playing'>('intro')
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -56,18 +59,20 @@ export function WhatsMissing({ questions, onStart, onAnswer, onComplete, onAband
     return () => { window.removeEventListener('pagehide', leave); leave() }
   }, [])
 
-  function resetQuestion(n: number) {
-    const count = questions[n].sequence.filter((t) => t === null).length
+  function resetQuestion(n: number, list: RoundQuestion[] = questions) {
+    const count = list[n].sequence.filter((t) => t === null).length
     setSlots(Array(count).fill(null)); setActiveSlot(0); setFeedback(null); qStart.current = Date.now()
   }
 
   async function start() {
     setStarting(true); setError(null)
     try {
-      await onStart()
+      const qs = await onStart(level)
+      if (!qs.length) throw new Error("Belum ada soal untuk level ini")
+      setQuestions(qs)
       active.current = true
       gameStart.current = Date.now(); setElapsed(0)
-      setIdx(0); setScore(0); setCorrectN(0); resetQuestion(0); setPhase('playing')
+      setIdx(0); setScore(0); setCorrectN(0); resetQuestion(0, qs); setPhase('playing')
     } catch (e) { setError((e as Error).message) } finally { setStarting(false) }
   }
 
@@ -114,7 +119,7 @@ export function WhatsMissing({ questions, onStart, onAnswer, onComplete, onAband
           <li className="flex gap-3"><Step n={2} />Ketuk istilah dari pilihan untuk mengisi tiap kotak kosong, lalu tekan Periksa.</li>
           <li className="flex gap-3"><Step n={3} />Jawaban benar bernilai 100 poin, ditambah hingga 45 poin jika dijawab dalam 15 detik.</li>
         </ol>
-        <p className="mt-4 text-sm text-ink-mute">{questions.length} ronde</p>
+        <div className="mt-6"><LevelPicker value={level} onChange={setLevel} hints={{ sesi1: "8 ronde", sesi2: "8 ronde" }} /></div>
         {error && <p className="mt-3 text-sm text-bad-700" role="alert">Gagal memulai: {error}</p>}
         <Button className="mt-5 w-full sm:w-auto" onClick={start} loading={starting}>Mulai game</Button>
       </div>

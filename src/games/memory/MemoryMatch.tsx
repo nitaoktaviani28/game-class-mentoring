@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { LevelPicker } from '../../components/LevelPicker'
 import { Badge, Button } from '../../components/ui'
 import { fmtDuration } from '../../lib/format'
 import type { MemoryDifficulty, MemoryPair, MemoryResult } from '../../lib/types'
@@ -24,17 +25,17 @@ function buildDeck(pairs: MemoryPair[], count: number): Card[] {
 const MISMATCH_DELAY = 900
 
 interface Props {
-  pairs: MemoryPair[]
+  pools: Record<MemoryDifficulty, MemoryPair[]>
   /** Called when the player presses Start; reject to block the game (e.g. session could not be created). */
   onStart?: (difficulty: MemoryDifficulty) => Promise<void>
   onComplete: (r: MemoryResult) => void
   onAbandon?: (partial: Partial<MemoryResult>) => void
 }
 
-export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
-  const maxPairs = pairs.length
-  const available = (Object.keys(DIFFICULTIES) as MemoryDifficulty[]).filter((d) => DIFFICULTIES[d].pairs <= maxPairs || d === 'easy')
-  const [difficulty, setDifficulty] = useState<MemoryDifficulty>(available.includes('medium') ? 'medium' : 'easy')
+export function MemoryMatch({ pools, onStart, onComplete, onAbandon }: Props) {
+  const [difficulty, setDifficulty] = useState<MemoryDifficulty>('sesi1')
+  const pool = pools[difficulty] ?? []
+  const maxPairs = pool.length
   const [phase, setPhase] = useState<'intro' | 'playing'>('intro')
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState<string | null>(null)
@@ -61,10 +62,10 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
 
   const reset = useCallback(() => {
     window.clearTimeout(timeout.current)
-    setDeck(buildDeck(pairs, totalPairs)); setFlipped([]); setMatched([]); setWrong([])
+    setDeck(buildDeck(pool, totalPairs)); setFlipped([]); setMatched([]); setWrong([])
     setMoves(0); setMistakes(0); setElapsed(0)
     attempts.current = []; startedAt.current = null; locked.current = false; done.current = false
-  }, [pairs, totalPairs])
+  }, [pool, totalPairs])
 
   // Live timer (starts on first flip)
   useEffect(() => {
@@ -151,22 +152,13 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
           <li className="flex gap-3"><Step n={3} />Selesaikan papan dengan sedikit salah dan secepat mungkin untuk skor lebih tinggi.</li>
         </ol>
         <div className="mt-6">
-          <div className="label mb-2">Tingkat kesulitan</div>
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tingkat kesulitan">
-            {available.map((d) => (
-              <button key={d} role="radio" aria-checked={difficulty === d} onClick={() => setDifficulty(d)}
-                className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${difficulty === d ? 'border-brand-500 bg-brand-50' : 'border-line-strong bg-white hover:border-ink-mute'}`}>
-                <div className="text-sm font-medium">{DIFFICULTIES[d].label}</div>
-                <div className="text-xs text-ink-mute">{DIFFICULTIES[d].hint}</div>
-              </button>
-            ))}
-          </div>
+          <LevelPicker value={difficulty} onChange={setDifficulty} hints={{ sesi1: DIFFICULTIES.sesi1.hint, sesi2: DIFFICULTIES.sesi2.hint }} />
         </div>
         <details className="mt-5 text-sm text-ink-soft">
           <summary className="cursor-pointer hover:text-ink">Cara penilaian</summary>
           <p className="mt-2">
             +{SCORING.perPair} per pasangan, −{SCORING.mistakePenalty} per salah, +{SCORING.bonusPerSecond} per detik di bawah {SCORING.parSecondsPerPair}s × jumlah pasangan.
-            Dikalikan ×{DIFFICULTIES[difficulty].multiplier} pada tingkat {DIFFICULTIES[difficulty].label}.
+            Dikalikan ×{DIFFICULTIES[difficulty].multiplier} pada {DIFFICULTIES[difficulty].label}.
           </p>
         </details>
         {startError && <p className="mt-4 text-sm text-bad-700" role="alert">Gagal memulai: {startError}</p>}
