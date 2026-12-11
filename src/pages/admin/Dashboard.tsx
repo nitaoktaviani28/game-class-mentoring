@@ -1,0 +1,76 @@
+import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
+import { EmptyState, ErrorState, Loading, PageHeader, Section, Stat, Table, Td } from '../../components/ui'
+import { api } from '../../lib/api'
+import { avg, fmtDate, fmtDuration } from '../../lib/format'
+import { useAsync } from '../../lib/useAsync'
+import { StatusBadge } from '../Home'
+
+export default function Dashboard() {
+  const { data, loading, error, reload } = useAsync(async () => {
+    const [profiles, games, sessions] = await Promise.all([api.listProfiles(), api.listGames(), api.allSessions()])
+    return { profiles, games, sessions }
+  }, [])
+
+  const perGame = useMemo(() => {
+    if (!data) return []
+    return data.games.filter((g) => g.status === 'available').map((g) => {
+      const ss = data.sessions.filter((s) => s.game_id === g.id)
+      const done = ss.filter((s) => s.status === 'completed')
+      return { game: g, plays: ss.length, completion: ss.length ? Math.round((done.length / ss.length) * 100) : 0, avgScore: avg(done.map((s) => s.score)) }
+    })
+  }, [data])
+
+  if (loading) return <Loading />
+  if (error || !data) return <ErrorState message={error ?? 'Unknown error'} onRetry={reload} />
+  const done = data.sessions.filter((s) => s.status === 'completed')
+  const participants = data.profiles.filter((p) => p.role === 'participant')
+  const maxPlays = Math.max(1, ...perGame.map((p) => p.plays))
+
+  return (
+    <>
+      <PageHeader title="Overview" subtitle="How your participants are doing." />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
+        <Stat label="Participants" value={participants.length} />
+        <Stat label="Games" value={data.games.length} hint={`${data.games.filter((g) => g.status === 'available').length} available`} />
+        <Stat label="Game sessions" value={data.sessions.length} hint={`${done.length} completed`} />
+        <Stat label="Average score" value={done.length ? avg(done.map((s) => s.score)) : '–'} />
+      </div>
+
+      <div className="grid lg:grid-cols-5 gap-6">
+        <div className="lg:col-span-3">
+          <Section title="Recent activity" action={<Link to="/admin/sessions" className="text-sm text-brand-600 hover:underline">All sessions</Link>}>
+            {data.sessions.length === 0 ? <EmptyState title="No sessions yet" body="Activity appears here as soon as participants play." /> : (
+              <Table head={['Participant', 'Game', 'Score', 'Time', 'Status']}>
+                {data.sessions.slice(0, 8).map((s) => (
+                  <tr key={s.id} className="hover:bg-canvas">
+                    <Td><Link to={`/admin/sessions/${s.id}`} className="font-medium hover:text-brand-600">{s.profiles?.full_name || s.profiles?.email}</Link><div className="text-xs text-ink-mute">{fmtDate(s.started_at)}</div></Td>
+                    <Td>{s.games?.title}</Td>
+                    <Td className="tabular-nums">{s.score}</Td>
+                    <Td className="tabular-nums">{fmtDuration(s.duration_seconds)}</Td>
+                    <Td><StatusBadge status={s.status} /></Td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Section>
+        </div>
+        <div className="lg:col-span-2">
+          <Section title="Game performance">
+            {perGame.length === 0 ? <EmptyState title="No available games" /> : (
+              <div className="card divide-y divide-line">
+                {perGame.map((p) => (
+                  <div key={p.game.id} className="p-4">
+                    <div className="flex justify-between text-sm"><span className="font-medium">{p.game.title}</span><span className="text-ink-mute tabular-nums">{p.plays} plays</span></div>
+                    <div className="mt-2 h-1.5 rounded-full bg-black/10"><div className="h-full rounded-full bg-brand-500" style={{ width: `${(p.plays / maxPlays) * 100}%` }} /></div>
+                    <div className="mt-2 flex gap-4 text-xs text-ink-mute"><span>Avg score <b className="text-ink">{p.avgScore}</b></span><span>Completion <b className="text-ink">{p.completion}%</b></span></div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Section>
+        </div>
+      </div>
+    </>
+  )
+}
