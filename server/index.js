@@ -7,7 +7,10 @@ import mysql from 'mysql2/promise'
 const { DB_HOST = 'mysql', DB_USER = 'playground', DB_PASSWORD, DB_NAME = 'playground', JWT_SECRET, ADMIN_EMAIL = '', PORT = 3001 } = process.env
 if (!JWT_SECRET || !DB_PASSWORD) { console.error('JWT_SECRET and DB_PASSWORD are required'); process.exit(1) }
 
-const pool = mysql.createPool({ host: DB_HOST, user: DB_USER, password: DB_PASSWORD, database: DB_NAME, timezone: 'Z', connectionLimit: 10 })
+const pool = mysql.createPool({
+  host: DB_HOST, user: DB_USER, password: DB_PASSWORD, database: DB_NAME, timezone: 'Z', connectionLimit: 10,
+  allowPublicKeyRetrieval: true, // safe: DB is reachable only on the private compose network
+})
 const q = async (sql, params = []) => (await pool.query(sql, params))[0]
 const app = express()
 app.use(express.json({ limit: '1mb' }))
