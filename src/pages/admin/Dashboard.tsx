@@ -10,7 +10,7 @@ export default function Dashboard() {
   const { data, loading, error, reload } = useAsync(async () => {
     const [profiles, games, sessions] = await Promise.all([api.listProfiles(), api.listGames(), api.allSessions()])
     return { profiles, games, sessions }
-  }, [])
+  }, [], 5000)
 
   const perGame = useMemo(() => {
     if (!data) return []
@@ -25,6 +25,8 @@ export default function Dashboard() {
   if (error || !data) return <ErrorState message={error ?? 'Unknown error'} onRetry={reload} />
   const done = data.sessions.filter((s) => s.status === 'completed')
   const participants = data.profiles.filter((p) => p.role === 'participant')
+  const ACTIVE_MS = 20 * 60 * 1000
+  const playing = data.sessions.filter((s) => s.status === 'in_progress' && Date.now() - new Date(s.started_at).getTime() < ACTIVE_MS)
   const maxPlays = Math.max(1, ...perGame.map((p) => p.plays))
 
   return (
@@ -36,6 +38,20 @@ export default function Dashboard() {
         <Stat label="Game sessions" value={data.sessions.length} hint={`${done.length} completed`} />
         <Stat label="Average score" value={done.length ? avg(done.map((s) => s.score)) : '–'} />
       </div>
+
+      <Section title={`Playing now (${playing.length})`} action={<span className="text-xs text-ink-mute inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-ok-500" />Live</span>}>
+        {playing.length === 0 ? <EmptyState title="Nobody is playing right now" body="Participants who start a game appear here automatically." /> : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {playing.map((s) => (
+              <Link key={s.id} to={`/admin/sessions/${s.id}`} className="card p-4 hover:shadow-pop transition-shadow">
+                <div className="font-medium">{s.profiles?.full_name || s.profiles?.email}</div>
+                <div className="text-sm text-ink-soft">{s.games?.title} · <span className="capitalize">{s.difficulty}</span></div>
+                <div className="text-xs text-ink-mute mt-1">Started {fmtDuration(Math.round((Date.now() - new Date(s.started_at).getTime()) / 1000))} ago</div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Section>
 
       <div className="grid lg:grid-cols-5 gap-6">
         <div className="lg:col-span-3">

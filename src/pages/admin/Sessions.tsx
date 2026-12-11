@@ -9,12 +9,12 @@ export default function Sessions() {
   const [params, setParams] = useSearchParams()
   const status = params.get('status') ?? 'all'
   const user = params.get('user')
-  const { data, loading, error, reload } = useAsync(() => api.allSessions(), [])
+  const { data, loading, error, reload } = useAsync(() => api.allSessions(), [], 5000)
   const rows = (data ?? []).filter((s) => (status === 'all' || s.status === status) && (!user || s.user_id === user))
 
   return (
     <>
-      <PageHeader title="Game sessions" subtitle="Monitor activity and review individual attempts."
+      <PageHeader title="Game sessions" subtitle="Live: updates every 5 seconds. Review individual attempts."
         actions={<button className="text-sm text-ink-soft hover:text-ink" onClick={reload}>Refresh</button>} />
       <div className="flex gap-2 mb-4 flex-wrap items-center">
         <select className="input w-auto" value={status} aria-label="Filter by status" onChange={(e) => { const n = new URLSearchParams(params); n.set('status', e.target.value); setParams(n) }}>
