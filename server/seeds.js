@@ -2,7 +2,7 @@
 //   sesi1 = Dasar     : Pengenalan Container, Pengenalan Docker, Perintah Dasar, Docker Networking, Pengenalan Docker Compose
 //   sesi2 = Lanjutan  : Pengenalan Dockerfile, Docker Registry, Docker Compose
 // Naikkan CONTENT_VERSION setiap kali isi di bawah diubah; syncContent() menerapkannya sekali ke database yang sudah ada.
-export const CONTENT_VERSION = 3
+export const CONTENT_VERSION = 4
 
 export const TOPIC = { slug: 'docker-fundamentals', name: 'Dasar-dasar Docker', description: 'Container, image, jaringan, Dockerfile, registry, dan Compose.' }
 
@@ -14,30 +14,30 @@ export const GAMES = {
     description: 'Balik kartu dan cocokkan setiap istilah Docker dengan artinya. Pilih Sesi 1 atau Sesi 2.',
     config: { levels: {
       sesi1: { pairs: [
-        p('a1', 'Container', 'Aplikasi terisolasi'),
-        p('a2', 'Image', 'Templat read-only'),
-        p('a3', 'Docker Engine', 'Mesin penjalan container'),
-        p('a4', 'docker ps', 'Daftar container aktif'),
-        p('a5', 'docker run', 'Buat & jalankan container'),
-        p('a6', 'docker stop', 'Hentikan container'),
-        p('a7', 'Bridge', 'Jaringan bawaan'),
-        p('a8', 'Host', 'Pakai jaringan host'),
-        p('a9', 'Port Mapping', 'Akses dari luar'),
-        p('a10', 'Compose', 'Atur banyak container'),
+        p('a1', 'Container', 'Isolated application'),
+        p('a2', 'Image', 'Read-only template'),
+        p('a3', 'Docker Engine', 'Container runtime'),
+        p('a4', 'docker ps', 'List running containers'),
+        p('a5', 'docker run', 'Create & start a container'),
+        p('a6', 'docker stop', 'Stop a container'),
+        p('a7', 'Bridge', 'Default network'),
+        p('a8', 'Host', 'Use the host network'),
+        p('a9', 'Port Mapping', 'External access'),
+        p('a10', 'Compose', 'Multi-container app'),
       ] },
       sesi2: { pairs: [
-        p('b1', 'FROM', 'Tentukan base image'),
-        p('b2', 'RUN', 'Dijalankan saat build'),
-        p('b3', 'CMD', 'Dijalankan saat container start'),
-        p('b4', 'COPY', 'Salin file ke image'),
-        p('b5', 'WORKDIR', 'Direktori kerja'),
-        p('b6', 'docker build', 'Buat image dari Dockerfile'),
-        p('b7', 'docker tag', 'Beri nama & versi image'),
-        p('b8', 'docker push', 'Unggah image ke registry'),
-        p('b9', 'Docker Hub', 'Registry publik'),
-        p('b10', 'depends_on', 'Urutan start layanan'),
-        p('b11', 'Named volume', 'Data tetap tersimpan'),
-        p('b12', 'docker compose up', 'Jalankan semua layanan'),
+        p('b1', 'FROM', 'Set the base image'),
+        p('b2', 'RUN', 'Runs at build time'),
+        p('b3', 'CMD', 'Runs at container start'),
+        p('b4', 'COPY', 'Copy files into image'),
+        p('b5', 'WORKDIR', 'Working directory'),
+        p('b6', 'docker build', 'Build image from Dockerfile'),
+        p('b7', 'docker tag', 'Name & version an image'),
+        p('b8', 'docker push', 'Upload image to registry'),
+        p('b9', 'Docker Hub', 'Public registry'),
+        p('b10', 'depends_on', 'Service start order'),
+        p('b11', 'Named volume', 'Persistent data'),
+        p('b12', 'docker compose up', 'Start all services'),
       ] },
     } },
   },
