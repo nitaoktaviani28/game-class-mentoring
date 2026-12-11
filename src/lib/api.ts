@@ -1,4 +1,4 @@
-import type { AnswerFeedback, Game, GameAnswer, GameSession, MemoryResult, Profile, RoundQuestion, Topic } from './types'
+import type { AnswerFeedback, BingoAdminState, BingoCardState, BingoMarkResult, BingoRoundState, Game, GameAnswer, GameSession, MemoryResult, Profile, RoundQuestion, Topic } from './types'
 
 const TOKEN_KEY = 'dp_token'
 export const tokenStore = {
@@ -45,6 +45,15 @@ export const api = {
   answerQuestion: (sessionId: string, questionId: string, answer: string[], seconds: number) =>
     req<AnswerFeedback>('POST', `/sessions/${sessionId}/answer`, { question_id: questionId, answer, seconds }),
   completeSession: (sessionId: string) => req<GameSession>('POST', `/sessions/${sessionId}/complete`, {}),
+
+  bingoActive: (gameId: string) => req<{ id: string; level: string; called: number; total: number } | null>('GET', `/bingo/active?game_id=${gameId}`),
+  bingoStart: (gameId: string, level: string) => req<{ id: string }>('POST', '/bingo/rounds', { game_id: gameId, level }),
+  bingoAdmin: (roundId: string) => req<BingoAdminState>('GET', `/bingo/rounds/${roundId}/admin`),
+  bingoCall: (roundId: string) => req<{ called: number }>('POST', `/bingo/rounds/${roundId}/call`, {}),
+  bingoFinish: (roundId: string) => req<{ ok: boolean }>('POST', `/bingo/rounds/${roundId}/finish`, {}),
+  bingoJoin: (roundId: string) => req<{ session_id: string }>('POST', `/bingo/rounds/${roundId}/join`, {}),
+  bingoPlay: (roundId: string) => req<{ round: BingoRoundState; card: BingoCardState | null }>('GET', `/bingo/play/${roundId}`),
+  bingoMark: (sessionId: string, questionId: string) => req<BingoMarkResult>('POST', `/bingo/cards/${sessionId}/mark`, { question_id: questionId }),
 
   startSession: (_userId: string, game: Game, difficulty?: string) => req<GameSession>('POST', '/sessions', { game_id: game.id, difficulty }),
   /** The server recomputes the score and returns the saved session. */

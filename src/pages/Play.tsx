@@ -9,9 +9,10 @@ import type { Game, MemoryDifficulty, MemoryResult } from '../lib/types'
 import { useAsync } from '../lib/useAsync'
 import { MemoryMatch } from '../games/memory/MemoryMatch'
 import { DIFFICULTIES } from '../games/memory/scoring'
+import { Bingo } from '../games/bingo/Bingo'
 import { WhatsMissing, type MissingSummary } from '../games/missing/WhatsMissing'
 
-const PLAYABLE = ['memory_match', 'whats_missing']
+const PLAYABLE = ['memory_match', 'whats_missing', 'bingo']
 
 export default function Play() {
   const { slug } = useParams()
@@ -99,20 +100,26 @@ function GameStage({ game }: { game: Game }) {
 
   return (
     <>
-      <div className="mb-6 max-w-3xl mx-auto">
-        <Crumbs items={[{ label: 'Game', to: '/games' }, { label: game.title }]} />
-        <div className="flex items-center gap-4">
-          <GameArt type={game.type} className="hidden sm:block w-28 h-16 rounded-lg border border-line shrink-0" />
-          <div>
-            <h1 className="text-2xl font-semibold">{game.title}</h1>
-            <p className="text-ink-soft">{game.description}</p>
-          </div>
-        </div>
-      </div>
-      {game.type === 'memory_match'
+      <GameHeader game={game} />
+      {game.type === 'bingo' ? <Bingo gameId={game.id} /> : game.type === 'memory_match'
         ? <MemoryStage key={round} game={game} onStart={startSession} onComplete={completeMemory} onAbandon={abandon} />
         : <MissingStage key={round} game={game} onStart={startSession} onComplete={completeMissing} onAbandon={() => abandon()} sessionId={sessionId} />}
     </>
+  )
+}
+
+function GameHeader({ game }: { game: Game }) {
+  return (
+    <div className="mb-6 max-w-3xl mx-auto">
+      <Crumbs items={[{ label: 'Game', to: '/games' }, { label: game.title }]} />
+      <div className="flex items-center gap-4">
+        <GameArt type={game.type} className="hidden sm:block w-28 h-16 rounded-lg border border-line shrink-0" />
+        <div>
+          <h1 className="text-2xl font-semibold">{game.title}</h1>
+          <p className="text-ink-soft">{game.description}</p>
+        </div>
+      </div>
+    </div>
   )
 }
 

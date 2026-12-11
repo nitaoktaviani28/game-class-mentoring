@@ -11,6 +11,7 @@ import AdminGames from './pages/admin/Games'
 import GameEditor from './pages/admin/GameEditor'
 import Sessions from './pages/admin/Sessions'
 import Leaderboard from './pages/admin/Leaderboard'
+import BingoLive from './pages/admin/BingoLive'
 
 export default function App() {
   return (
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="/admin/games/:id" element={<GameEditor />} />
             <Route path="/admin/sessions" element={<Sessions />} />
             <Route path="/admin/sessions/:id" element={<SessionDetail backTo="/admin/sessions" />} />
+            <Route path="/admin/bingo" element={<BingoLive />} />
             <Route path="/admin/leaderboard" element={<Leaderboard />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

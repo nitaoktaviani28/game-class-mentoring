@@ -11,7 +11,7 @@ const TYPES: [GameType, string][] = [
 ]
 type Pools = Record<MemoryDifficulty, MemoryPair[]>
 const readPools = (c: Game['config']): Pools => ({ sesi1: c.levels?.sesi1?.pairs ?? [], sesi2: c.levels?.sesi2?.pairs ?? [] })
-const PLAYABLE: GameType[] = ['memory_match', 'whats_missing']
+const PLAYABLE: GameType[] = ['memory_match', 'whats_missing', 'bingo']
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 export default function GameEditor() {
@@ -109,7 +109,7 @@ export default function GameEditor() {
             </div>
           </div>
         ))}
-        {!isMemory && <p className="text-sm text-ink-soft card p-4">{f.type === 'whats_missing' ? 'Ronde game ini berasal dari data bawaan. Editor ronde di dalam aplikasi belum tersedia.' : 'Editor konten untuk tipe game ini akan ditambahkan bersama game-nya. Kamu tetap bisa membuat game dan membiarkannya berstatus Segera hadir.'}</p>}
+        {!isMemory && <p className="text-sm text-ink-soft card p-4">{f.type === 'whats_missing' || f.type === 'bingo' ? 'Konten game ini berasal dari data bawaan. Editor konten di dalam aplikasi belum tersedia.' : 'Editor konten untuk tipe game ini akan ditambahkan bersama game-nya. Kamu tetap bisa membuat game dan membiarkannya berstatus Segera hadir.'}</p>}
 
         {errs.length > 0 && <ul className="text-sm text-bad-700 space-y-1" role="alert">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}
         <div className="flex gap-2"><Button type="submit" loading={saving}>{isNew ? 'Buat game' : 'Simpan perubahan'}</Button><Button type="button" variant="ghost" onClick={() => nav('/admin/games')}>Batal</Button></div>

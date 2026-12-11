@@ -13,6 +13,7 @@ const adminNav = [
   { to: '/admin', label: 'Ringkasan', end: true },
   { to: '/admin/participants', label: 'Peserta' },
   { to: '/admin/games', label: 'Game' },
+  { to: '/admin/bingo', label: 'Bingo Live' },
   { to: '/admin/sessions', label: 'Sesi' },
   { to: '/admin/leaderboard', label: 'Papan skor' },
 ]

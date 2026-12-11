@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs'
 import express from 'express'
 import jwt from 'jsonwebtoken'
 import mysql from 'mysql2/promise'
-import { CONTENT_VERSION, GAMES, TOPIC, WHATS_MISSING } from './seeds.js'
+import { BINGO, CONTENT_VERSION, GAMES, TOPIC, WHATS_MISSING } from './seeds.js'
 
 const { DB_HOST = 'mysql', DB_USER = 'playground', DB_PASSWORD, DB_NAME = 'playground', JWT_SECRET, ADMIN_EMAIL = '', PORT = 3001 } = process.env
 if (!JWT_SECRET || !DB_PASSWORD) { console.error('JWT_SECRET and DB_PASSWORD are required'); process.exit(1) }
@@ -18,6 +18,14 @@ const app = express()
 // Applies the bundled Indonesian content once per CONTENT_VERSION (works on fresh and existing databases).
 // Note: this replaces the seeded questions and the titles/descriptions/pairs of the seeded games.
 async function syncContent() {
+  await q(`CREATE TABLE IF NOT EXISTS bingo_rounds (
+    id CHAR(36) PRIMARY KEY, game_id CHAR(36) NOT NULL, level VARCHAR(20) NOT NULL,
+    status ENUM('active','finished') NOT NULL DEFAULT 'active', clue_order JSON NOT NULL, called_times JSON NOT NULL, called INT NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), finished_at DATETIME(3) NULL,
+    FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE)`)
+  await q(`CREATE TABLE IF NOT EXISTS bingo_cards (
+    session_id CHAR(36) PRIMARY KEY, round_id CHAR(36) NOT NULL, cells JSON NOT NULL, marks JSON NOT NULL,
+    FOREIGN KEY (session_id) REFERENCES game_sessions(id) ON DELETE CASCADE, FOREIGN KEY (round_id) REFERENCES bingo_rounds(id) ON DELETE CASCADE)`)
   await q('CREATE TABLE IF NOT EXISTS app_meta (k VARCHAR(50) PRIMARY KEY, v VARCHAR(50) NOT NULL)')
   const [row] = await q("SELECT v FROM app_meta WHERE k = 'content_version'")
   if (row && Number(row.v) >= CONTENT_VERSION) return
@@ -36,6 +44,16 @@ async function syncContent() {
         await q('INSERT INTO questions (id, game_id, prompt, options, correct_index, explanation, sort_order, level) VALUES (?,?,?,?,0,?,?,?)',
           [crypto.randomUUID(), mg.id, r.prompt, JSON.stringify({ sequence: r.sequence, answers: r.answers, choices: r.choices }), r.explanation, i, level])
     await q("UPDATE games SET status = 'available' WHERE id = ?", [mg.id])
+  }
+  const [bg] = await q("SELECT id FROM games WHERE slug = 'docker-bingo'")
+  if (bg) {
+    await q("UPDATE bingo_rounds SET status = 'finished', finished_at = NOW(3) WHERE game_id = ? AND status = 'active'", [bg.id])
+    await q('DELETE FROM questions WHERE game_id = ?', [bg.id])
+    for (const [level, items] of Object.entries(BINGO))
+      for (const [i, it] of items.entries())
+        await q('INSERT INTO questions (id, game_id, prompt, options, correct_index, explanation, sort_order, level) VALUES (?,?,?,?,0,?,?,?)',
+          [crypto.randomUUID(), bg.id, it.clue, JSON.stringify({ term: it.term }), '', i, level])
+    await q("UPDATE games SET status = 'available' WHERE id = ?", [bg.id])
   }
   await q("INSERT INTO app_meta (k, v) VALUES ('content_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [String(CONTENT_VERSION)])
   console.log('Content synced to version', CONTENT_VERSION)
@@ -107,7 +125,7 @@ function validGame(b) {
   if (!types.includes(b.type)) return 'Tipe game tidak valid'
   if (!['Beginner', 'Intermediate', 'Advanced'].includes(b.difficulty)) return 'Tingkat kesulitan tidak valid'
   if (!['available', 'coming_soon'].includes(b.status)) return 'Status tidak valid'
-  if (b.status === 'available' && !['memory_match', 'whats_missing'].includes(b.type)) return 'Tipe game ini belum bisa dimainkan'
+  if (b.status === 'available' && !['memory_match', 'whats_missing', 'bingo'].includes(b.type)) return 'Tipe game ini belum bisa dimainkan'
   if (b.type === 'memory_match' && !['sesi1', 'sesi2'].every((l) => (b.config?.levels?.[l]?.pairs?.length ?? 0) >= 4)) return 'Kartu Pasangan butuh minimal 4 pasangan di tiap sesi'
   return null
 }
@@ -242,11 +260,137 @@ app.post('/api/sessions/:id/complete', auth, wrap(async (req, res) => {
   res.json(sessionRow((await q(`${SESSION_SQL} WHERE s.id = ?`, [s.id]))[0]))
 }))
 
+// ---------- bingo (live, instructor-led) ----------
+const BINGO_CELLS = 16
+const LINES = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15], [0, 4, 8, 12], [1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15], [0, 5, 10, 15], [3, 6, 9, 12]]
+const countLines = (cells, marks) => LINES.filter((l) => l.every((i) => marks.includes(cells[i]))).length
+const shuffleArr = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]] } return r }
+const bingoQs = async (ids) => {
+  if (!ids.length) return new Map()
+  const rows = await q('SELECT id, prompt, options FROM questions WHERE id IN (?)', [ids])
+  return new Map(rows.map((r) => [r.id, { text: r.prompt, term: r.options.term }]))
+}
+
+app.get('/api/bingo/active', auth, wrap(async (req, res) => {
+  const [r] = await q("SELECT id, level, called, JSON_LENGTH(clue_order) AS total FROM bingo_rounds WHERE game_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1", [req.query.game_id])
+  res.json(r ?? null)
+}))
+
+app.post('/api/bingo/rounds', auth, admin, wrap(async (req, res) => {
+  const { game_id, level } = req.body
+  const [g] = await q("SELECT id FROM games WHERE id = ? AND type = 'bingo'", [game_id])
+  if (!g || !['sesi1', 'sesi2'].includes(level)) return res.status(400).json({ error: 'Game atau level tidak valid' })
+  if ((await q("SELECT id FROM bingo_rounds WHERE game_id = ? AND status = 'active'", [game_id])).length) return res.status(409).json({ error: 'Sudah ada ronde yang aktif' })
+  const pool = await q('SELECT id FROM questions WHERE game_id = ? AND level = ?', [game_id, level])
+  if (pool.length < BINGO_CELLS) return res.status(400).json({ error: `Butuh minimal ${BINGO_CELLS} istilah untuk level ini` })
+  const id = crypto.randomUUID()
+  await q('INSERT INTO bingo_rounds (id, game_id, level, clue_order, called_times) VALUES (?,?,?,?,?)', [id, game_id, level, JSON.stringify(shuffleArr(pool.map((p) => p.id))), '[]'])
+  res.json({ id })
+}))
+
+app.get('/api/bingo/rounds/:id/admin', auth, admin, wrap(async (req, res) => {
+  const [r] = await q('SELECT * FROM bingo_rounds WHERE id = ?', [req.params.id])
+  if (!r) return res.status(404).json({ error: 'Ronde tidak ditemukan' })
+  const qs = await bingoQs(r.clue_order)
+  const clues = r.clue_order.map((id, i) => ({ index: i, text: qs.get(id)?.text, term: qs.get(id)?.term, called: i < r.called }))
+  const rows = await q(`SELECT s.id, s.score, s.status, s.correct_count, s.incorrect_count, p.full_name, p.email, c.cells, c.marks
+    FROM bingo_cards c JOIN game_sessions s ON s.id = c.session_id JOIN profiles p ON p.id = s.user_id WHERE c.round_id = ? ORDER BY s.score DESC`, [r.id])
+  const players = rows.map((x) => ({ id: x.id, name: x.full_name || x.email, score: x.score, status: x.status, marked: x.marks.length, incorrect: x.incorrect_count, lines: countLines(x.cells, x.marks) }))
+  res.json({ round: { id: r.id, game_id: r.game_id, level: r.level, status: r.status, called: r.called, total: r.clue_order.length }, clues, players })
+}))
+
+app.post('/api/bingo/rounds/:id/call', auth, admin, wrap(async (req, res) => {
+  const [r] = await q("SELECT * FROM bingo_rounds WHERE id = ? AND status = 'active'", [req.params.id])
+  if (!r) return res.status(404).json({ error: 'Ronde tidak aktif' })
+  if (r.called >= r.clue_order.length) return res.status(400).json({ error: 'Semua petunjuk sudah dibacakan' })
+  await q('UPDATE bingo_rounds SET called = called + 1, called_times = ? WHERE id = ?', [JSON.stringify([...r.called_times, Date.now()]), r.id])
+  res.json({ called: r.called + 1 })
+}))
+
+app.post('/api/bingo/rounds/:id/finish', auth, admin, wrap(async (req, res) => {
+  const [r] = await q('SELECT id FROM bingo_rounds WHERE id = ?', [req.params.id])
+  if (!r) return res.status(404).json({ error: 'Ronde tidak ditemukan' })
+  await q("UPDATE bingo_rounds SET status = 'finished', finished_at = NOW(3) WHERE id = ?", [r.id])
+  await q(`UPDATE game_sessions s JOIN bingo_cards c ON c.session_id = s.id
+    SET s.status = 'completed', s.completed_at = NOW(3), s.duration_seconds = TIMESTAMPDIFF(SECOND, s.started_at, NOW(3))
+    WHERE c.round_id = ? AND s.status = 'in_progress'`, [r.id])
+  res.json({ ok: true })
+}))
+
+app.post('/api/bingo/rounds/:id/join', auth, wrap(async (req, res) => {
+  const [r] = await q("SELECT * FROM bingo_rounds WHERE id = ? AND status = 'active'", [req.params.id])
+  if (!r) return res.status(400).json({ error: 'Ronde sudah berakhir' })
+  const [ex] = await q('SELECT s.id FROM game_sessions s JOIN bingo_cards c ON c.session_id = s.id WHERE c.round_id = ? AND s.user_id = ?', [r.id, req.user.id])
+  if (ex) {
+    await q("UPDATE game_sessions SET status = 'in_progress', completed_at = NULL WHERE id = ? AND status = 'abandoned'", [ex.id])
+    return res.json({ session_id: ex.id })
+  }
+  const [g] = await q('SELECT topic_id FROM games WHERE id = ?', [r.game_id])
+  const pool = await q('SELECT id FROM questions WHERE game_id = ? AND level = ?', [r.game_id, r.level])
+  const cells = shuffleArr(pool.map((p) => p.id)).slice(0, BINGO_CELLS)
+  const sid = crypto.randomUUID()
+  await q('INSERT INTO game_sessions (id, user_id, game_id, topic_id, difficulty, details) VALUES (?,?,?,?,?,?)', [sid, req.user.id, r.game_id, g.topic_id, r.level, '{}'])
+  await q('INSERT INTO bingo_cards (session_id, round_id, cells, marks) VALUES (?,?,?,?)', [sid, r.id, JSON.stringify(cells), '[]'])
+  res.json({ session_id: sid })
+}))
+
+// Participant view: only clues that were already called are included; answers are never sent.
+app.get('/api/bingo/play/:roundId', auth, wrap(async (req, res) => {
+  const [r] = await q('SELECT * FROM bingo_rounds WHERE id = ?', [req.params.roundId])
+  if (!r) return res.status(404).json({ error: 'Ronde tidak ditemukan' })
+  const [c] = await q(`SELECT c.*, s.score, s.correct_count, s.incorrect_count, s.status FROM bingo_cards c JOIN game_sessions s ON s.id = c.session_id
+    WHERE c.round_id = ? AND s.user_id = ?`, [r.id, req.user.id])
+  const calledIds = r.clue_order.slice(0, r.called)
+  const qs = await bingoQs([...new Set([...calledIds, ...(c ? c.cells : [])])])
+  res.json({
+    round: { id: r.id, level: r.level, status: r.status, called: r.called, total: r.clue_order.length, clues: calledIds.map((id, i) => ({ index: i, text: qs.get(id).text })) },
+    card: c ? {
+      session_id: c.session_id, cells: c.cells.map((id) => ({ id, term: qs.get(id).term })), marked: c.marks, lines: countLines(c.cells, c.marks),
+      score: c.score, correct: c.correct_count, incorrect: c.incorrect_count, status: c.status,
+    } : null,
+  })
+}))
+
+app.post('/api/bingo/cards/:sessionId/mark', auth, wrap(async (req, res) => {
+  const [c] = await q(`SELECT c.*, s.status AS s_status, s.difficulty FROM bingo_cards c JOIN game_sessions s ON s.id = c.session_id
+    WHERE c.session_id = ? AND s.user_id = ?`, [req.params.sessionId, req.user.id])
+  if (!c) return res.status(404).json({ error: 'Kartu tidak ditemukan' })
+  const [r] = await q("SELECT * FROM bingo_rounds WHERE id = ? AND status = 'active'", [c.round_id])
+  if (!r || c.s_status !== 'in_progress') return res.status(409).json({ error: 'Ronde sudah berakhir' })
+  const qid = req.body.question_id
+  if (!c.cells.includes(qid)) return res.status(400).json({ error: 'Istilah tidak ada di kartumu' })
+  if (c.marks.includes(qid)) return res.status(409).json({ error: 'Sudah ditandai' })
+
+  const idx = r.clue_order.indexOf(qid)
+  const correct = idx !== -1 && idx < r.called
+  const qs = await bingoQs([qid, ...(r.called > 0 ? [r.clue_order[r.called - 1]] : [])])
+  const [{ n }] = await q('SELECT COUNT(*) AS n FROM game_answers WHERE session_id = ?', [c.session_id])
+  const given = [qs.get(qid).term]
+
+  if (!correct) {
+    const cur = r.called > 0 ? qs.get(r.clue_order[r.called - 1]) : null
+    await q('INSERT INTO game_answers (id, session_id, answer, is_correct, seq) VALUES (?,?,?,?,?)',
+      [crypto.randomUUID(), c.session_id, JSON.stringify({ prompt: cur?.text ?? 'Belum ada petunjuk yang dibacakan', given, expected: cur ? [cur.term] : [], seconds: 0, points: 0 }), false, n])
+    await q('UPDATE game_sessions SET incorrect_count = incorrect_count + 1 WHERE id = ?', [c.session_id])
+    return res.json({ correct: false })
+  }
+  const seconds = Math.max(0, (Date.now() - r.called_times[idx]) / 1000)
+  const marks = [...c.marks, qid]
+  const newLines = countLines(c.cells, marks) - countLines(c.cells, c.marks)
+  const points = Math.round((100 + Math.max(0, 20 - Math.floor(seconds)) * 3 + newLines * 100) * (LEVEL_MULT[c.difficulty] ?? 1))
+  await q('UPDATE bingo_cards SET marks = ? WHERE session_id = ?', [JSON.stringify(marks), c.session_id])
+  await q('INSERT INTO game_answers (id, session_id, answer, is_correct, seq) VALUES (?,?,?,?,?)',
+    [crypto.randomUUID(), c.session_id, JSON.stringify({ prompt: qs.get(qid).text, given, expected: given, seconds: Math.round(seconds), points }), true, n])
+  await q('UPDATE game_sessions SET score = score + ?, correct_count = correct_count + 1 WHERE id = ?', [points, c.session_id])
+  const [{ score }] = await q('SELECT score FROM game_sessions WHERE id = ?', [c.session_id])
+  res.json({ correct: true, points, newLines, lines: countLines(c.cells, marks), score })
+}))
+
 app.get('/api/profiles', auth, admin, wrap(async (_req, res) =>
   res.json((await q('SELECT id, full_name, email, role, created_at FROM profiles ORDER BY created_at DESC')))))
 
 // Safety net: sessions left open (browser crashed, connection lost) are closed after 30 minutes.
-const sweep = () => q("UPDATE game_sessions SET status='abandoned', completed_at=NOW(3) WHERE status='in_progress' AND started_at < (UTC_TIMESTAMP(3) - INTERVAL 30 MINUTE)").catch((e) => console.error('sweep failed', e.message))
+const sweep = () => q("UPDATE game_sessions SET status='abandoned', completed_at=NOW(3) WHERE status='in_progress' AND started_at < (UTC_TIMESTAMP(3) - INTERVAL 30 MINUTE) AND id NOT IN (SELECT c.session_id FROM bingo_cards c JOIN bingo_rounds r ON r.id = c.round_id WHERE r.status = 'active')").catch((e) => console.error('sweep failed', e.message))
 sweep(); setInterval(sweep, 60_000)
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }))

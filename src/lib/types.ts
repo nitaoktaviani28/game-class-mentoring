@@ -42,3 +42,12 @@ export interface MemoryResult {
 /** Question-based games: the server never sends the answers up front. */
 export interface RoundQuestion { id: string; prompt: string; sequence: (string | null)[]; choices: string[] }
 export interface AnswerFeedback { correct: boolean; expected: string[]; explanation: string; points: number; score: number }
+
+export interface BingoRoundState { id: string; level: MemoryDifficulty; status: 'active' | 'finished'; called: number; total: number; clues: { index: number; text: string }[] }
+export interface BingoCardState { session_id: string; cells: { id: string; term: string }[]; marked: string[]; lines: number; score: number; correct: number; incorrect: number; status: SessionStatus }
+export interface BingoMarkResult { correct: boolean; points?: number; newLines?: number; lines?: number; score?: number }
+export interface BingoAdminState {
+  round: { id: string; game_id: string; level: MemoryDifficulty; status: 'active' | 'finished'; called: number; total: number }
+  clues: { index: number; text: string; term: string; called: boolean }[]
+  players: { id: string; name: string; score: number; status: SessionStatus; marked: number; incorrect: number; lines: number }[]
+}
