@@ -176,5 +176,9 @@ app.post('/api/sessions/:id/abandon', auth, wrap(async (req, res) => {
 app.get('/api/profiles', auth, admin, wrap(async (_req, res) =>
   res.json((await q('SELECT id, full_name, email, role, created_at FROM profiles ORDER BY created_at DESC')))))
 
+// Safety net: sessions left open (browser crashed, connection lost) are closed after 30 minutes.
+const sweep = () => q("UPDATE game_sessions SET status='abandoned', completed_at=NOW(3) WHERE status='in_progress' AND started_at < (UTC_TIMESTAMP(3) - INTERVAL 30 MINUTE)").catch((e) => console.error('sweep failed', e.message))
+sweep(); setInterval(sweep, 60_000)
+
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
 app.listen(PORT, () => console.log(`API listening on ${PORT}`))

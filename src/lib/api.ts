@@ -7,12 +7,13 @@ export const tokenStore = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 }
 
-async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function req<T>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
   const token = tokenStore.get()
   const res = await fetch(`/api${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
+    keepalive, // lets the request finish while the tab is closing
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error((data as { error?: string }).error ?? `Request failed (${res.status})`)
@@ -45,6 +46,6 @@ export const api = {
   finishMemorySession: (sessionId: string, r: MemoryResult) =>
     req<GameSession>('POST', `/sessions/${sessionId}/finish`, { durationSeconds: r.durationSeconds, attempts: r.attempts }),
   async abandonSession(sessionId: string, r: Partial<MemoryResult>) {
-    await req('POST', `/sessions/${sessionId}/abandon`, r).catch(() => undefined)
+    await req('POST', `/sessions/${sessionId}/abandon`, r, true).catch(() => undefined)
   },
 }

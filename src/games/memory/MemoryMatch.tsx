@@ -51,6 +51,11 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
   const locked = useRef(false)
   const timeout = useRef<number | undefined>(undefined)
   const done = useRef(false)
+  const active = useRef(false) // true while a session exists on the server and is not finished
+  const stats = useRef<Partial<MemoryResult>>({})
+  const abandonCb = useRef(onAbandon)
+  abandonCb.current = onAbandon
+  stats.current = { durationSeconds: elapsed, moves, correct: matched.length, incorrect: mistakes }
 
   const totalPairs = Math.min(DIFFICULTIES[difficulty].pairs, maxPairs)
 
@@ -72,6 +77,13 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
 
   useEffect(() => () => window.clearTimeout(timeout.current), [])
 
+  // Close the server-side session when the player leaves mid-game (navigate away, refresh, close tab).
+  useEffect(() => {
+    const leave = () => { if (active.current) { active.current = false; abandonCb.current?.(stats.current) } }
+    window.addEventListener('pagehide', leave)
+    return () => { window.removeEventListener('pagehide', leave); leave() }
+  }, [])
+
   const liveScore = useMemo(
     () => matched.length * SCORING.perPair - mistakes * SCORING.mistakePenalty,
     [matched.length, mistakes],
@@ -81,6 +93,7 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
     setStarting(true); setStartError(null)
     try {
       await onStart?.(difficulty)
+      active.current = true
       reset(); setPhase('playing')
     } catch (e) {
       setStartError((e as Error).message)
@@ -105,6 +118,7 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
       setMatched(nMatched); setFlipped([])
       if (nMatched.length === totalPairs) {
         done.current = true
+        active.current = false
         const durationSeconds = Math.max(1, Math.round((Date.now() - startedAt.current!) / 1000))
         setElapsed(durationSeconds)
         const score = computeScore({ pairs: totalPairs, mistakes, durationSeconds, difficulty })
@@ -121,12 +135,10 @@ export function MemoryMatch({ pairs, onStart, onComplete, onAbandon }: Props) {
   }
 
   function restart() {
-    if (matched.length > 0 || moves > 0) {
-      onAbandon?.({ durationSeconds: elapsed, moves, correct: matched.length, incorrect: mistakes })
-    }
+    if (active.current) { active.current = false; onAbandon?.(stats.current) }
     // New session row for the restarted attempt
     setStarting(true)
-    Promise.resolve(onStart?.(difficulty)).then(reset).catch((e: Error) => { setStartError(e.message); setPhase('intro') }).finally(() => setStarting(false))
+    Promise.resolve(onStart?.(difficulty)).then(() => { active.current = true; reset() }).catch((e: Error) => { setStartError(e.message); setPhase('intro') }).finally(() => setStarting(false))
   }
 
   if (phase === 'intro') {
