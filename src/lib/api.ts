@@ -1,4 +1,4 @@
-import type { Game, GameAnswer, GameSession, MemoryResult, Profile, Topic } from './types'
+import type { AnswerFeedback, Game, GameAnswer, GameSession, MemoryResult, Profile, RoundQuestion, Topic } from './types'
 
 const TOKEN_KEY = 'dp_token'
 export const tokenStore = {
@@ -41,7 +41,12 @@ export const api = {
   sessionAnswers: (id: string) => req<GameAnswer[]>('GET', `/sessions/${id}/answers`),
   listProfiles: () => req<Profile[]>('GET', '/profiles'),
 
-  startSession: (_userId: string, game: Game, difficulty: string) => req<GameSession>('POST', '/sessions', { game_id: game.id, difficulty }),
+  getQuestions: (gameId: string) => req<RoundQuestion[]>('GET', `/games/${gameId}/questions`),
+  answerQuestion: (sessionId: string, questionId: string, answer: string[], seconds: number) =>
+    req<AnswerFeedback>('POST', `/sessions/${sessionId}/answer`, { question_id: questionId, answer, seconds }),
+  completeSession: (sessionId: string) => req<GameSession>('POST', `/sessions/${sessionId}/complete`, {}),
+
+  startSession: (_userId: string, game: Game, difficulty?: string) => req<GameSession>('POST', '/sessions', { game_id: game.id, difficulty }),
   /** The server recomputes the score and returns the saved session. */
   finishMemorySession: (sessionId: string, r: MemoryResult) =>
     req<GameSession>('POST', `/sessions/${sessionId}/finish`, { durationSeconds: r.durationSeconds, attempts: r.attempts }),

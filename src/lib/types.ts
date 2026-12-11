@@ -30,7 +30,7 @@ export interface GameSession {
 
 export interface GameAnswer {
   id: string; session_id: string; question_id: string | null
-  answer: { a?: string; b?: string } & Record<string, unknown>; is_correct: boolean; created_at: string
+  answer: Record<string, unknown>; is_correct: boolean; created_at: string
 }
 
 export interface MemoryResult {
@@ -38,3 +38,7 @@ export interface MemoryResult {
   correct: number; incorrect: number; score: number; pairs: number
   attempts: { a: string; b: string; correct: boolean }[]
 }
+
+/** Question-based games: the server never sends the answers up front. */
+export interface RoundQuestion { id: string; prompt: string; sequence: (string | null)[]; choices: string[] }
+export interface AnswerFeedback { correct: boolean; expected: string[]; explanation: string; points: number; score: number }

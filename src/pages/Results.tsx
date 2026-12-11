@@ -56,15 +56,31 @@ export function SessionDetail({ backTo }: { backTo: string }) {
       <h2 className="text-base font-semibold mb-3">Attempts</h2>
       {a.loading ? <Loading /> : a.error ? <ErrorState message={a.error} onRetry={a.reload} /> :
         !a.data?.length ? <EmptyState title="No attempts recorded" body="Attempts are saved when a game is completed." /> : (
-          <Table head={['#', 'Cards flipped', 'Outcome']}>
-            {a.data.map((r, i) => (
-              <tr key={r.id}>
-                <Td className="text-ink-mute tabular-nums">{i + 1}</Td>
-                <Td>{String(r.answer.a)} <span className="text-ink-mute">+</span> {String(r.answer.b)}</Td>
-                <Td><Badge tone={r.is_correct ? 'ok' : 'bad'}>{r.is_correct ? 'Match' : 'Miss'}</Badge></Td>
-              </tr>
-            ))}
-          </Table>
+          'given' in a.data[0].answer ? (
+            <Table head={['#', 'Question', 'Answer given', 'Correct answer', 'Time', 'Points', 'Result']}>
+              {a.data.map((r, i) => (
+                <tr key={r.id}>
+                  <Td className="text-ink-mute tabular-nums">{i + 1}</Td>
+                  <Td>{String(r.answer.prompt)}</Td>
+                  <Td>{(r.answer.given as string[]).join(', ')}</Td>
+                  <Td>{(r.answer.expected as string[]).join(', ')}</Td>
+                  <Td className="tabular-nums">{String(r.answer.seconds)}s</Td>
+                  <Td className="tabular-nums">{String(r.answer.points)}</Td>
+                  <Td><Badge tone={r.is_correct ? 'ok' : 'bad'}>{r.is_correct ? 'Correct' : 'Wrong'}</Badge></Td>
+                </tr>
+              ))}
+            </Table>
+          ) : (
+            <Table head={['#', 'Cards flipped', 'Outcome']}>
+              {a.data.map((r, i) => (
+                <tr key={r.id}>
+                  <Td className="text-ink-mute tabular-nums">{i + 1}</Td>
+                  <Td>{String(r.answer.a)} <span className="text-ink-mute">+</span> {String(r.answer.b)}</Td>
+                  <Td><Badge tone={r.is_correct ? 'ok' : 'bad'}>{r.is_correct ? 'Match' : 'Miss'}</Badge></Td>
+                </tr>
+              ))}
+            </Table>
+          )
         )}
     </>
   )

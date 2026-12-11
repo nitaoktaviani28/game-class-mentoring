@@ -1,0 +1,211 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Button } from '../../components/ui'
+import { fmtDuration } from '../../lib/format'
+import type { AnswerFeedback, RoundQuestion } from '../../lib/types'
+
+export interface MissingSummary { score: number; correct: number; incorrect: number; durationSeconds: number }
+
+interface Props {
+  questions: RoundQuestion[]
+  onStart: () => Promise<void>
+  onAnswer: (questionId: string, answer: string[], seconds: number) => Promise<AnswerFeedback>
+  onComplete: (s: MissingSummary) => void
+  onAbandon?: () => void
+}
+
+const shuffle = <T,>(xs: T[]) => {
+  const a = [...xs]
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+  return a
+}
+
+export function WhatsMissing({ questions, onStart, onAnswer, onComplete, onAbandon }: Props) {
+  const [phase, setPhase] = useState<'intro' | 'playing'>('intro')
+  const [starting, setStarting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const [idx, setIdx] = useState(0)
+  const [slots, setSlots] = useState<(string | null)[]>([])
+  const [activeSlot, setActiveSlot] = useState(0)
+  const [feedback, setFeedback] = useState<AnswerFeedback | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [score, setScore] = useState(0)
+  const [correctN, setCorrectN] = useState(0)
+  const [elapsed, setElapsed] = useState(0)
+  const gameStart = useRef(0)
+  const qStart = useRef(0)
+  const active = useRef(false)
+  const abandonCb = useRef(onAbandon)
+  abandonCb.current = onAbandon
+
+  const q = questions[idx]
+  const blankCount = q ? q.sequence.filter((t) => t === null).length : 0
+  const choices = useMemo(() => (q ? shuffle(q.choices) : []), [q])
+
+  // Timer
+  useEffect(() => {
+    if (phase !== 'playing') return
+    const id = window.setInterval(() => setElapsed(Math.round((Date.now() - gameStart.current) / 1000)), 500)
+    return () => window.clearInterval(id)
+  }, [phase])
+
+  // Close the server-side session if the player leaves mid-game
+  useEffect(() => {
+    const leave = () => { if (active.current) { active.current = false; abandonCb.current?.() } }
+    window.addEventListener('pagehide', leave)
+    return () => { window.removeEventListener('pagehide', leave); leave() }
+  }, [])
+
+  function resetQuestion(n: number) {
+    const count = questions[n].sequence.filter((t) => t === null).length
+    setSlots(Array(count).fill(null)); setActiveSlot(0); setFeedback(null); qStart.current = Date.now()
+  }
+
+  async function start() {
+    setStarting(true); setError(null)
+    try {
+      await onStart()
+      active.current = true
+      gameStart.current = Date.now(); setElapsed(0)
+      setIdx(0); setScore(0); setCorrectN(0); resetQuestion(0); setPhase('playing')
+    } catch (e) { setError((e as Error).message) } finally { setStarting(false) }
+  }
+
+  function pick(term: string) {
+    if (feedback || submitting) return
+    const next = [...slots]
+    next[activeSlot] = term
+    setSlots(next)
+    const nextEmpty = next.findIndex((s) => s === null)
+    if (nextEmpty !== -1) setActiveSlot(nextEmpty)
+  }
+  function clickSlot(i: number) {
+    if (feedback || submitting) return
+    if (slots[i] !== null) setSlots(slots.map((s, j) => (j === i ? null : s)))
+    setActiveSlot(i)
+  }
+
+  async function check() {
+    setSubmitting(true); setError(null)
+    try {
+      const seconds = (Date.now() - qStart.current) / 1000
+      const fb = await onAnswer(q.id, slots as string[], seconds)
+      setFeedback(fb); setScore(fb.score)
+      if (fb.correct) setCorrectN((n) => n + 1)
+    } catch (e) { setError((e as Error).message) } finally { setSubmitting(false) }
+  }
+
+  function next() {
+    if (idx + 1 < questions.length) { setIdx(idx + 1); resetQuestion(idx + 1); return }
+    active.current = false
+    const duration = Math.max(1, Math.round((Date.now() - gameStart.current) / 1000))
+    onComplete({ score, correct: correctN, incorrect: questions.length - correctN, durationSeconds: duration })
+  }
+
+  if (phase === 'intro') {
+    return (
+      <div className="card p-6 sm:p-8 max-w-2xl mx-auto">
+        <h2 className="text-lg font-semibold">How to play</h2>
+        <div className="mt-4 rounded-lg border border-line bg-canvas p-4 flex flex-wrap items-center gap-2 text-sm" aria-hidden>
+          <Chip>Dockerfile</Chip><Arrow /><Chip blank>?</Chip><Arrow /><Chip>Container</Chip>
+        </div>
+        <ol className="mt-4 space-y-2 text-sm text-ink-soft">
+          <li className="flex gap-3"><Step n={1} />A sequence of Docker terms appears with one or two terms hidden.</li>
+          <li className="flex gap-3"><Step n={2} />Tap a term from the choices to fill each gap, then press Check.</li>
+          <li className="flex gap-3"><Step n={3} />Correct answers score 100 points, plus up to 45 for answering within 15 seconds.</li>
+        </ol>
+        <p className="mt-4 text-sm text-ink-mute">{questions.length} rounds</p>
+        {error && <p className="mt-3 text-sm text-bad-700" role="alert">Could not start: {error}</p>}
+        <Button className="mt-5 w-full sm:w-auto" onClick={start} loading={starting}>Start game</Button>
+      </div>
+    )
+  }
+
+  const filled = slots.every((s) => s !== null)
+  let blankIdx = -1
+  return (
+    <div className="max-w-3xl mx-auto">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mb-5">
+        <Metric label="Time" value={fmtDuration(elapsed)} />
+        <Metric label="Score" value={score} />
+        <div className="flex-1 min-w-[140px]">
+          <div className="flex justify-between text-xs text-ink-mute mb-1"><span>Round</span><span className="tabular-nums">{idx + 1} / {questions.length}</span></div>
+          <div className="h-1.5 rounded-full bg-black/10 overflow-hidden" role="progressbar" aria-valuenow={idx + (feedback ? 1 : 0)} aria-valuemax={questions.length}>
+            <div className="h-full bg-brand-500 transition-all duration-300" style={{ width: `${((idx + (feedback ? 1 : 0)) / questions.length) * 100}%` }} />
+          </div>
+        </div>
+      </div>
+
+      <div className="card p-5 sm:p-7">
+        <div className="text-xs text-ink-mute">{q.prompt}</div>
+        <h2 className="mt-1 text-base font-semibold">{blankCount > 1 ? 'What are the missing terms?' : "What's missing?"}</h2>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Sequence">
+          {q.sequence.map((term, i) => {
+            const arrow = i > 0 ? <Arrow key={`a${i}`} /> : null
+            if (term !== null) return <span key={i} className="contents">{arrow}<Chip>{term}</Chip></span>
+            blankIdx += 1
+            const bi = blankIdx
+            const val = slots[bi]
+            const state = feedback ? (val === feedback.expected[bi] ? 'ok' : 'bad') : bi === activeSlot ? 'active' : 'idle'
+            return (
+              <span key={i} className="contents">
+                {arrow}
+                <button type="button" onClick={() => clickSlot(bi)} disabled={!!feedback}
+                  aria-label={val ? `Gap ${bi + 1}: ${val}. Press to clear` : `Gap ${bi + 1}, empty`}
+                  className={`min-w-[88px] h-10 px-3 rounded-lg text-sm font-medium border-2 transition-colors
+                    ${state === 'ok' ? 'bg-ok-50 border-ok-500 text-ok-700' : state === 'bad' ? 'bg-bad-50 border-bad-500 text-bad-700' :
+                      val ? 'bg-brand-50 border-brand-500 text-brand-700' : state === 'active' ? 'border-dashed border-brand-500 bg-white text-brand-500' : 'border-dashed border-line-strong bg-white text-ink-mute'}`}>
+                  {val ?? '?'}
+                </button>
+              </span>
+            )
+          })}
+        </div>
+
+        <div className="mt-6 grid grid-cols-2 gap-2">
+          {choices.map((c) => {
+            const used = slots.includes(c)
+            return (
+              <button key={c} onClick={() => pick(c)} disabled={used || !!feedback}
+                className={`h-11 px-3 rounded-lg border text-sm font-medium transition-colors ${used ? 'bg-black/5 text-ink-mute border-line' : 'bg-white border-line-strong hover:border-brand-500 hover:bg-brand-50 disabled:hover:bg-white disabled:hover:border-line-strong'} disabled:opacity-60`}>
+                {c}
+              </button>
+            )
+          })}
+        </div>
+
+        <div aria-live="polite">
+          {feedback && (
+            <div className={`mt-5 rounded-lg p-4 text-sm ${feedback.correct ? 'bg-ok-50 text-ok-700' : 'bg-bad-50 text-bad-700'}`}>
+              <div className="font-medium">
+                {feedback.correct ? `Correct! +${feedback.points} points` : <>Not quite. The answer was <b>{feedback.expected.join(', ')}</b>.</>}
+              </div>
+              <p className="mt-1 opacity-90">{feedback.explanation}</p>
+            </div>
+          )}
+          {error && <p className="mt-4 text-sm text-bad-700" role="alert">{error}</p>}
+        </div>
+
+        <div className="mt-5 flex justify-end">
+          {feedback
+            ? <Button onClick={next}>{idx + 1 < questions.length ? 'Next round' : 'See results'}</Button>
+            : <Button onClick={check} disabled={!filled} loading={submitting}>Check answer</Button>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const Chip = ({ children, blank }: { children: ReactNode; blank?: boolean }) => (
+  <span className={`inline-flex items-center h-10 px-3 rounded-lg border-2 text-sm font-medium ${blank ? 'border-dashed border-brand-500 text-brand-500 bg-white' : 'border-ink bg-white'}`}>{children}</span>
+)
+const Arrow = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8A93" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14m-5-5 5 5-5 5" /></svg>
+)
+const Step = ({ n }: { n: number }) => (
+  <span className="h-5 w-5 shrink-0 rounded-full bg-brand-50 text-brand-700 text-xs font-semibold grid place-items-center mt-0.5">{n}</span>
+)
+const Metric = ({ label, value }: { label: string; value: string | number }) => (
+  <div><div className="text-xs text-ink-mute">{label}</div><div className="text-lg font-semibold tabular-nums leading-tight">{value}</div></div>
+)

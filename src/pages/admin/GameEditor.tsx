@@ -8,6 +8,7 @@ import { useAsync } from '../../lib/useAsync'
 const TYPES: [GameType, string][] = [
   ['memory_match', 'Memory Match'], ['whats_missing', "What's Missing?"], ['odd_one_out', 'Odd One Out'], ['bingo', 'Bingo'], ['scenario_cards', 'Scenario Cards'],
 ]
+const PLAYABLE: GameType[] = ['memory_match', 'whats_missing']
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 export default function GameEditor() {
@@ -49,7 +50,7 @@ export default function GameEditor() {
       if (pairs.some((p) => !p.term.trim() || !p.match.trim())) problems.push('Every pair needs both a term and a meaning.')
       if (pairs.length < 4) problems.push('Memory Match needs at least 4 pairs.')
     }
-    if (f.status === 'available' && !isMemory) problems.push('Only Memory Match has a playable engine so far; keep other types as Coming soon.')
+    if (f.status === 'available' && !PLAYABLE.includes(f.type)) problems.push('This game type has no playable engine yet; keep it as Coming soon.')
     setErrs(problems)
     if (problems.length) return
     setSaving(true)
@@ -79,7 +80,7 @@ export default function GameEditor() {
             <select className="input" value={f.difficulty} onChange={(e) => set('difficulty', e.target.value as GameLevel)}><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select>
           </Field>
           <Field label="Estimated duration (min)"><input className="input" type="number" min={1} max={120} value={f.duration_min} onChange={(e) => set('duration_min', Number(e.target.value))} /></Field>
-          <Field label="Status" hint={!isMemory ? 'This game type has no playable engine yet.' : undefined}>
+          <Field label="Status" hint={!PLAYABLE.includes(f.type) ? 'This game type has no playable engine yet.' : undefined}>
             <select className="input" value={f.status} onChange={(e) => set('status', e.target.value as GameStatus)}><option value="available">Available</option><option value="coming_soon">Coming soon</option></select>
           </Field>
         </div>
@@ -102,7 +103,7 @@ export default function GameEditor() {
             </div>
           </div>
         )}
-        {!isMemory && <p className="text-sm text-ink-soft card p-4">Content editing for this game type will be added with its engine. You can still create the game and keep it as Coming soon.</p>}
+        {!isMemory && <p className="text-sm text-ink-soft card p-4">{f.type === 'whats_missing' ? 'Rounds for this game come with the seed data. An in-app round editor is not available yet.' : 'Content editing for this game type will be added with its engine. You can still create the game and keep it as Coming soon.'}</p>}
 
         {errs.length > 0 && <ul className="text-sm text-bad-700 space-y-1" role="alert">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}
         <div className="flex gap-2"><Button type="submit" loading={saving}>{isNew ? 'Create game' : 'Save changes'}</Button><Button type="button" variant="ghost" onClick={() => nav('/admin/games')}>Cancel</Button></div>

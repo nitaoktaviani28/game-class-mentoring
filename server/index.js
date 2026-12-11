@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import express from 'express'
 import jwt from 'jsonwebtoken'
 import mysql from 'mysql2/promise'
+import { WHATS_MISSING } from './seeds.js'
 
 const { DB_HOST = 'mysql', DB_USER = 'playground', DB_PASSWORD, DB_NAME = 'playground', JWT_SECRET, ADMIN_EMAIL = '', PORT = 3001 } = process.env
 if (!JWT_SECRET || !DB_PASSWORD) { console.error('JWT_SECRET and DB_PASSWORD are required'); process.exit(1) }
@@ -13,6 +14,19 @@ const pool = mysql.createPool({
 })
 const q = async (sql, params = []) => (await pool.query(sql, params))[0]
 const app = express()
+
+// Seeds question content for games that need it (also works on databases created before the game existed).
+async function ensureSeed() {
+  const [g] = await q("SELECT id FROM games WHERE slug = 'whats-missing'")
+  if (!g) return
+  const [{ n }] = await q('SELECT COUNT(*) AS n FROM questions WHERE game_id = ?', [g.id])
+  if (n > 0) return
+  for (const [i, r] of WHATS_MISSING.entries())
+    await q('INSERT INTO questions (id, game_id, prompt, options, correct_index, explanation, sort_order) VALUES (?,?,?,?,0,?,?)',
+      [crypto.randomUUID(), g.id, r.prompt, JSON.stringify({ sequence: r.sequence, answers: r.answers, choices: r.choices }), r.explanation, i])
+  await q("UPDATE games SET status = 'available' WHERE id = ?", [g.id])
+  console.log("Seeded What's Missing? questions")
+}
 app.use(express.json({ limit: '1mb' }))
 
 const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: 'Server error' }) })
@@ -80,7 +94,7 @@ function validGame(b) {
   if (!types.includes(b.type)) return 'Invalid game type'
   if (!['Beginner', 'Intermediate', 'Advanced'].includes(b.difficulty)) return 'Invalid difficulty'
   if (!['available', 'coming_soon'].includes(b.status)) return 'Invalid status'
-  if (b.status === 'available' && b.type !== 'memory_match') return 'Only Memory Match is playable so far'
+  if (b.status === 'available' && !['memory_match', 'whats_missing'].includes(b.type)) return 'This game type is not playable yet'
   if (b.type === 'memory_match' && (b.config?.pairs?.length ?? 0) < 4) return 'Memory Match needs at least 4 pairs'
   return null
 }
@@ -128,7 +142,7 @@ app.get('/api/sessions/:id/answers', auth, wrap(async (req, res) => {
 app.post('/api/sessions', auth, wrap(async (req, res) => {
   const [g] = await q('SELECT * FROM games WHERE id = ? AND status = ?', [req.body.game_id, 'available'])
   if (!g) return res.status(400).json({ error: 'Game is not available' })
-  const difficulty = ['easy', 'medium', 'hard'].includes(req.body.difficulty) ? req.body.difficulty : 'easy'
+  const difficulty = ['easy', 'medium', 'hard'].includes(req.body.difficulty) ? req.body.difficulty : null
   const id = crypto.randomUUID()
   await q('INSERT INTO game_sessions (id, user_id, game_id, topic_id, difficulty, details) VALUES (?,?,?,?,?,?)', [id, req.user.id, g.id, g.topic_id, difficulty, '{}'])
   res.json(sessionRow((await q(`${SESSION_SQL} WHERE s.id = ?`, [id]))[0]))
@@ -140,7 +154,7 @@ const computeScore = (pairs, mistakes, seconds, mult) =>
   Math.round(Math.max(0, pairs * 100 - mistakes * 10 + Math.max(0, pairs * 10 - seconds) * 2) * mult)
 
 async function ownOpenSession(req, res) {
-  const [s] = await q('SELECT s.*, g.config FROM game_sessions s JOIN games g ON g.id = s.game_id WHERE s.id = ? AND s.user_id = ?', [req.params.id, req.user.id])
+  const [s] = await q('SELECT s.*, g.config, g.type AS game_type FROM game_sessions s JOIN games g ON g.id = s.game_id WHERE s.id = ? AND s.user_id = ?', [req.params.id, req.user.id])
   if (!s) { res.status(404).json({ error: 'Session not found' }); return null }
   if (s.status !== 'in_progress') { res.status(409).json({ error: 'Session already closed' }); return null }
   return s
@@ -167,10 +181,49 @@ app.post('/api/sessions/:id/finish', auth, wrap(async (req, res) => {
 
 app.post('/api/sessions/:id/abandon', auth, wrap(async (req, res) => {
   const s = await ownOpenSession(req, res); if (!s) return
+  if (s.game_type !== 'memory_match') {
+    await q("UPDATE game_sessions SET status='abandoned', completed_at=NOW(3), duration_seconds=? WHERE id=?", [Math.max(1, Math.round((Date.now() - new Date(s.started_at).getTime()) / 1000)), s.id])
+    return res.json({ ok: true })
+  }
   const n = (v) => Math.max(0, Math.min(10000, Math.round(Number(v) || 0)))
   await q(`UPDATE game_sessions SET status='abandoned', completed_at=NOW(3), duration_seconds=?, correct_count=?, incorrect_count=?, moves=? WHERE id=?`,
     [n(req.body.durationSeconds), n(req.body.correct), n(req.body.incorrect), n(req.body.moves), s.id])
   res.json({ ok: true })
+}))
+
+// ---------- question games (What's Missing?) ----------
+// Questions are sent WITHOUT answers; each answer is graded here.
+app.get('/api/games/:id/questions', auth, wrap(async (req, res) => {
+  const rows = await q('SELECT id, prompt, options FROM questions WHERE game_id = ? ORDER BY RAND()', [req.params.id])
+  res.json(rows.map((r) => ({ id: r.id, prompt: r.prompt, sequence: r.options.sequence, choices: r.options.choices })))
+}))
+
+app.post('/api/sessions/:id/answer', auth, wrap(async (req, res) => {
+  const s = await ownOpenSession(req, res); if (!s) return
+  const [qu] = await q('SELECT * FROM questions WHERE id = ? AND game_id = ?', [req.body.question_id, s.game_id])
+  if (!qu) return res.status(404).json({ error: 'Question not found' })
+  if ((await q('SELECT 1 FROM game_answers WHERE session_id = ? AND question_id = ?', [s.id, qu.id])).length) return res.status(409).json({ error: 'Already answered' })
+  const expected = qu.options.answers
+  const given = Array.isArray(req.body.answer) ? req.body.answer.map(String) : []
+  const correct = given.length === expected.length && expected.every((e, i) => e === given[i])
+  const seconds = Math.max(0, Math.min(600, Number(req.body.seconds) || 0))
+  const points = correct ? 100 + Math.max(0, 15 - Math.floor(seconds)) * 3 : 0
+  const [{ n }] = await q('SELECT COUNT(*) AS n FROM game_answers WHERE session_id = ?', [s.id])
+  await q('INSERT INTO game_answers (id, session_id, question_id, answer, is_correct, seq) VALUES (?,?,?,?,?,?)',
+    [crypto.randomUUID(), s.id, qu.id, JSON.stringify({ prompt: qu.prompt, given, expected, seconds: Math.round(seconds), points }), correct, n])
+  await q('UPDATE game_sessions SET score = score + ?, correct_count = correct_count + ?, incorrect_count = incorrect_count + ? WHERE id = ?', [points, correct ? 1 : 0, correct ? 0 : 1, s.id])
+  const [{ score }] = await q('SELECT score FROM game_sessions WHERE id = ?', [s.id])
+  res.json({ correct, expected, explanation: qu.explanation, points, score })
+}))
+
+app.post('/api/sessions/:id/complete', auth, wrap(async (req, res) => {
+  const s = await ownOpenSession(req, res); if (!s) return
+  const [{ total }] = await q('SELECT COUNT(*) AS total FROM questions WHERE game_id = ?', [s.game_id])
+  const [{ answered }] = await q('SELECT COUNT(*) AS answered FROM game_answers WHERE session_id = ?', [s.id])
+  if (answered < total) return res.status(400).json({ error: 'Not all questions were answered' })
+  const duration = Math.max(1, Math.round((Date.now() - new Date(s.started_at).getTime()) / 1000))
+  await q("UPDATE game_sessions SET status='completed', completed_at=NOW(3), duration_seconds=?, details=? WHERE id=?", [duration, JSON.stringify({ questions: total }), s.id])
+  res.json(sessionRow((await q(`${SESSION_SQL} WHERE s.id = ?`, [s.id]))[0]))
 }))
 
 app.get('/api/profiles', auth, admin, wrap(async (_req, res) =>
@@ -181,4 +234,5 @@ const sweep = () => q("UPDATE game_sessions SET status='abandoned', completed_at
 sweep(); setInterval(sweep, 60_000)
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
+ensureSeed().catch((e) => console.error('seed failed', e.message))
 app.listen(PORT, () => console.log(`API listening on ${PORT}`))
