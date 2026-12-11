@@ -1,0 +1,7 @@
+services:
+  web:
+    image: haechanlovelove/docker-playground:latest
+    container_name: docker-playground
+    restart: unless-stopped
+    ports:
+      - "80:80"
