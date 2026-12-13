@@ -2,7 +2,7 @@
 //   sesi1 = Dasar     : Pengenalan Container, Pengenalan Docker, Perintah Dasar, Docker Networking, Pengenalan Docker Compose
 //   sesi2 = Lanjutan  : Pengenalan Dockerfile, Docker Registry, Docker Compose
 // Naikkan CONTENT_VERSION setiap kali isi di bawah diubah; syncContent() menerapkannya sekali ke database yang sudah ada.
-export const CONTENT_VERSION = 8
+export const CONTENT_VERSION = 9
 
 export const TOPIC = { slug: 'docker-fundamentals', name: 'Dasar-dasar Docker', description: 'Container, image, jaringan, Dockerfile, registry, dan Compose.' }
 
@@ -22,7 +22,9 @@ export const GAMES = {
         p('a6', 'Docker Host', 'Berisi Docker Daemon, container, dan image'),
         p('a7', 'Image', 'Cetak biru (resep) untuk membuat container'),
         p('a8', 'Registry', 'Tempat menyimpan image'),
-        p('a9', 'Ringan & cepat', 'Kelebihan container dibanding VM'),
+        p('a9', 'Docker Engine', 'Mesin utama Docker (client + daemon)'),
+        p('a10', 'Docker Hub', 'Registry publik milik Docker'),
+        p('a11', 'Ringan & cepat', 'Kelebihan container dibanding VM'),
       ] },
       sesi2: { pairs: [
         p('b1', 'FROM', 'Set the base image'),

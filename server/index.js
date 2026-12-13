@@ -226,9 +226,13 @@ app.post('/api/sessions/:id/abandon', auth, wrap(async (req, res) => {
 
 // ---------- question games (What's Missing?) ----------
 // Questions are sent WITHOUT answers; each answer is graded here.
+// Sesi 1 memberi tiap pemain 6 soal acak dari bank soal, sehingga setiap pemain mendapat soal yang berbeda.
+const ROUND_SIZE = { sesi1: 6 }
+const roundTotal = (level, count) => Math.min(count, ROUND_SIZE[level] ?? count)
+
 app.get('/api/games/:id/questions', auth, wrap(async (req, res) => {
   const level = ['sesi1', 'sesi2'].includes(req.query.level) ? req.query.level : 'sesi1'
-  const rows = await q('SELECT id, prompt, options FROM questions WHERE game_id = ? AND level = ? ORDER BY RAND()', [req.params.id, level])
+  const rows = await q('SELECT id, prompt, options FROM questions WHERE game_id = ? AND level = ? ORDER BY RAND() LIMIT ?', [req.params.id, level, ROUND_SIZE[level] ?? 1000])
   res.json(rows.map((r) => ({ id: r.id, prompt: r.prompt, sequence: r.options.sequence, choices: r.options.choices })))
 }))
 
@@ -252,7 +256,8 @@ app.post('/api/sessions/:id/answer', auth, wrap(async (req, res) => {
 
 app.post('/api/sessions/:id/complete', auth, wrap(async (req, res) => {
   const s = await ownOpenSession(req, res); if (!s) return
-  const [{ total }] = await q('SELECT COUNT(*) AS total FROM questions WHERE game_id = ? AND level = ?', [s.game_id, s.difficulty ?? 'sesi1'])
+  const [{ n: poolSize }] = await q('SELECT COUNT(*) AS n FROM questions WHERE game_id = ? AND level = ?', [s.game_id, s.difficulty ?? 'sesi1'])
+  const total = roundTotal(s.difficulty ?? 'sesi1', poolSize)
   const [{ answered }] = await q('SELECT COUNT(*) AS answered FROM game_answers WHERE session_id = ?', [s.id])
   if (answered < total) return res.status(400).json({ error: 'Belum semua soal dijawab' })
   const duration = Math.max(1, Math.round((Date.now() - new Date(s.started_at).getTime()) / 1000))
