@@ -189,7 +189,7 @@ app.post('/api/sessions', auth, wrap(async (req, res) => {
 }))
 
 // Scoring mirrors src/games/memory/scoring.ts. The server recomputes it, so clients cannot submit arbitrary scores.
-const DIFF = { sesi1: { pairs: 6, mult: 1 }, sesi2: { pairs: 8, mult: 1.5 } }
+const DIFF = { sesi1: { pairs: 11, mult: 1 }, sesi2: { pairs: 8, mult: 1.5 } }
 const LEVEL_MULT = { sesi1: 1, sesi2: 1.5 }
 const computeScore = (pairs, mistakes, seconds, mult) =>
   Math.round(Math.max(0, pairs * 100 - mistakes * 10 + Math.max(0, pairs * 10 - seconds) * 2) * mult)
@@ -235,14 +235,14 @@ app.post('/api/sessions/:id/abandon', auth, wrap(async (req, res) => {
 
 // ---------- question games (What's Missing?) ----------
 // Questions are sent WITHOUT answers; each answer is graded here.
-// Apa yang Hilang: tiap pemain mendapat 10 soal acak dari bank soal. Kartu Skenario: semua soal, urutan tetap, sama untuk semua pemain.
+// Apa yang Hilang (10 soal pertama) dan Kartu Skenario (semua soal): soal dan urutan tetap, sama untuk semua pemain.
 const ROUND_SIZE = { whats_missing: 10 }   // jumlah soal acak per pemain; game lain memakai semua soal
 const roundTotal = (type, count) => Math.min(count, ROUND_SIZE[type] ?? count)
 
 app.get('/api/games/:id/questions', auth, wrap(async (req, res) => {
   const level = ['sesi1', 'sesi2'].includes(req.query.level) ? req.query.level : 'sesi1'
   const [g] = await q('SELECT type FROM games WHERE id = ?', [req.params.id])
-  const fixed = g?.type === 'scenario_cards'
+  const fixed = ['scenario_cards', 'whats_missing'].includes(g?.type)
   const rows = await q(`SELECT id, prompt, options FROM questions WHERE game_id = ? AND level = ? ORDER BY ${fixed ? 'sort_order, id' : 'RAND()'} LIMIT ?`, [req.params.id, level, ROUND_SIZE[g?.type] ?? 1000])
   res.json(rows.map((r) => ({ id: r.id, prompt: r.prompt, sequence: r.options.sequence, choices: r.options.choices })))
 }))

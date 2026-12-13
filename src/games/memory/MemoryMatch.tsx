@@ -14,7 +14,7 @@ const shuffle = <T,>(xs: T[]) => {
 
 function buildDeck(pairs: MemoryPair[], count: number): Card[] {
   return shuffle(
-    shuffle(pairs).slice(0, count).flatMap((p) => [
+    pairs.slice(0, count).flatMap((p) => [
       { key: p.id + 't', pairId: p.id, text: p.term, kind: 'term' as const },
       { key: p.id + 'm', pairId: p.id, text: p.match, kind: 'match' as const },
     ]),

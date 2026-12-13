@@ -1,5 +1,5 @@
 // Konten bawaan (bahasa Indonesia), satu sesi saja (id internal 'sesi1').
-//   Kartu Pasangan & Apa yang Hilang: soal diacak per pemain.  Bingo & Kartu Skenario: soal sama untuk semua pemain.
+//   Semua game: soal sama untuk semua pemain. Apa yang Hilang memakai 10 soal pertama; urutan kartu di Kartu Pasangan tetap diacak.
 // Naikkan CONTENT_VERSION setiap kali isi di bawah diubah; syncContent() menerapkannya sekali ke database yang sudah ada.
 export const CONTENT_VERSION = 14
 
