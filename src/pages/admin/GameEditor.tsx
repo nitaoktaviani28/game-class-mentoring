@@ -94,7 +94,7 @@ export default function GameEditor() {
         {isMemory && LEVEL_IDS.map((l) => (
           <div key={l} className="card p-5">
             <div className="flex items-center justify-between mb-3">
-              <div><div className="font-medium text-sm">Pasangan kartu · {LEVELS[l].label}</div><div className="text-xs text-ink-mute">{pools[l].length} pasang · {LEVELS[l].topics}</div></div>
+              <div><div className="font-medium text-sm">Pasangan kartu</div><div className="text-xs text-ink-mute">{pools[l].length} pasang · {LEVELS[l].topics}</div></div>
               <Button type="button" variant="secondary" size="sm" onClick={() => setPools({ ...pools, [l]: [...pools[l], { id: `${l}-${Date.now()}`, term: '', match: '' }] })}>Tambah pasangan</Button>
             </div>
             <div className="space-y-2">

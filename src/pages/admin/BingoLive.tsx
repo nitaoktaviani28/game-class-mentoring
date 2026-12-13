@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, EmptyState, ErrorState, Loading, PageHeader, Section, Stat, Table, Td } from '../../components/ui'
 import { api } from '../../lib/api'
-import { LEVELS } from '../../lib/levels'
 import type { Game, MemoryDifficulty } from '../../lib/types'
 import { useAsync } from '../../lib/useAsync'
 import { StatusBadge } from '../Home'
@@ -68,7 +67,7 @@ function Round({ roundId, onFinished }: { roundId: string; onFinished: () => voi
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <Badge tone="brand">Ronde aktif</Badge><Badge tone="grape">{LEVELS[round.level].label}</Badge>
+        <Badge tone="brand">Ronde aktif</Badge>
         <span className="text-sm text-ink-mute">Petunjuk {round.called} / {round.total}</span>
         <Button variant="secondary" size="sm" className="ml-auto" onClick={finish} disabled={busy}>Akhiri ronde</Button>
       </div>

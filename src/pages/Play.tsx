@@ -8,7 +8,6 @@ import { fmtDuration } from '../lib/format'
 import type { Game, MemoryDifficulty, MemoryResult } from '../lib/types'
 import { useAsync } from '../lib/useAsync'
 import { MemoryMatch } from '../games/memory/MemoryMatch'
-import { DIFFICULTIES } from '../games/memory/scoring'
 import { Bingo } from '../games/bingo/Bingo'
 import { WhatsMissing, type MissingSummary } from '../games/missing/WhatsMissing'
 
@@ -52,9 +51,8 @@ function GameStage({ game }: { game: Game }) {
   }
 
   function completeMemory(r: MemoryResult) {
-    const d = DIFFICULTIES[r.difficulty]
     setOutcome({
-      badge: `Selesai · ${d.label}`, score: r.score,
+      badge: 'Selesai', score: r.score,
       stats: [['Waktu', fmtDuration(r.durationSeconds)], ['Langkah', r.moves], ['Salah', r.incorrect], ['Akurasi', `${Math.round((r.correct / Math.max(1, r.moves)) * 100)}%`]],
     })
     void persist(async () => {
@@ -128,7 +126,7 @@ function MemoryStage({ game, onStart, onComplete, onAbandon }: {
 }) {
   const levels = game.config.levels
   const pools = { sesi1: levels?.sesi1?.pairs ?? [], sesi2: levels?.sesi2?.pairs ?? [] }
-  if (pools.sesi1.length < 4 || pools.sesi2.length < 4) return <EmptyState title="Konten belum cukup" body="Tiap sesi butuh minimal 4 pasangan. Instruktur dapat menambahkannya di editor game." />
+  if (pools.sesi1.length < 4) return <EmptyState title="Konten belum cukup" body="Game ini butuh minimal 4 pasangan. Instruktur dapat menambahkannya di editor game." />
   return <MemoryMatch pools={pools} onStart={onStart} onComplete={onComplete} onAbandon={onAbandon} />
 }
 

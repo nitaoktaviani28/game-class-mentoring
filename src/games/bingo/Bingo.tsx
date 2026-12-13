@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, EmptyState, ErrorState, Loading, Spinner } from '../../components/ui'
 import { api } from '../../lib/api'
-import { LEVELS } from '../../lib/levels'
 import { useAsync } from '../../lib/useAsync'
 
 /** Participant side of Docker Bingo. The instructor controls the round; this screen follows it live. */
@@ -74,7 +73,7 @@ function Room({ roundId, onExit }: { roundId: string; onExit: () => void }) {
     if (!card) return <EmptyState title="Ronde sudah berakhir" body="Kamu belum bergabung di ronde ini. Tunggu ronde berikutnya." action={<Button onClick={onExit}>Cari ronde baru</Button>} />
     return (
       <div className="card max-w-xl mx-auto p-6 sm:p-8 text-center">
-        <Badge tone="ok">Ronde selesai · {LEVELS[round.level].label}</Badge>
+        <Badge tone="ok">Ronde selesai</Badge>
         <h2 className="mt-3 text-2xl font-semibold">{card.lines > 0 ? 'BINGO! Kerja bagus!' : 'Kerja bagus!'}</h2>
         <div className="mt-5 text-5xl font-semibold tabular-nums text-brand-600">{card.score}</div>
         <div className="text-sm text-ink-mute">poin</div>
@@ -95,9 +94,8 @@ function Room({ roundId, onExit }: { roundId: string; onExit: () => void }) {
   if (!card || card.status !== 'in_progress') {
     return (
       <div className="card max-w-xl mx-auto p-8 text-center">
-        <Badge tone="brand">Ronde berlangsung · {LEVELS[round.level].label}</Badge>
+        <Badge tone="brand">Ronde berlangsung</Badge>
         <h2 className="mt-3 text-lg font-semibold">Ronde bingo sedang berlangsung</h2>
-        <p className="mt-1 text-sm text-ink-soft">{LEVELS[round.level].topics}</p>
         {msg && <p className="mt-3 text-sm text-bad-700" role="alert">{msg.text}</p>}
         <Button className="mt-5" onClick={join} loading={joining}>{card ? 'Lanjutkan ronde' : 'Gabung ronde'}</Button>
       </div>
@@ -112,7 +110,6 @@ function Room({ roundId, onExit }: { roundId: string; onExit: () => void }) {
         <Metric label="Skor" value={card.score} />
         <Metric label="Ditandai" value={`${card.marked.length} / ${card.cells.length}`} />
         <Metric label="Garis" value={card.lines} />
-        <div className="ml-auto"><Badge tone="brand">{LEVELS[round.level].label}</Badge></div>
       </div>
 
       <div className="card p-5 mb-4" aria-live="polite">
