@@ -127,6 +127,29 @@ function Room({ roundId, onExit }: { roundId: string; onExit: () => void }) {
         )}
       </div>
 
+      <details className="card p-4 mb-4 text-sm">
+        <summary className="cursor-pointer font-medium">Contoh Dockerfile (bantuan memahami petunjuk)</summary>
+        <pre className="mt-3 rounded-lg bg-ink text-white p-3 text-xs overflow-x-auto leading-relaxed">{`FROM node:20
+
+WORKDIR /app
+
+COPY . .
+
+RUN npm install
+
+EXPOSE 3000
+
+CMD ["npm", "start"]`}</pre>
+        <ul className="mt-3 space-y-1 text-ink-soft">
+          <li><b className="text-ink">FROM</b>: menentukan Image dasar Node.js versi 20.</li>
+          <li><b className="text-ink">WORKDIR</b>: menentukan folder kerja /app.</li>
+          <li><b className="text-ink">COPY</b>: menyalin file aplikasi ke dalam Image.</li>
+          <li><b className="text-ink">RUN</b>: menjalankan perintah untuk memasang kebutuhan aplikasi.</li>
+          <li><b className="text-ink">EXPOSE</b>: menunjukkan port yang digunakan aplikasi.</li>
+          <li><b className="text-ink">CMD</b>: menentukan perintah utama saat Container dimulai.</li>
+        </ul>
+      </details>
+
       {card.lines > 0 && <div className="mb-4 rounded-lg bg-brand-500 text-white px-4 py-2.5 text-sm font-semibold">BINGO! {card.lines} garis lengkap</div>}
 
       <div className="grid grid-cols-4 gap-2 sm:gap-3">

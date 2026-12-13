@@ -178,7 +178,7 @@ export function MemoryMatch({ pools, onStart, onComplete, onAbandon }: Props) {
         <Button variant="secondary" size="sm" onClick={restart} loading={starting}>Ulangi</Button>
       </div>
 
-      <div className="grid grid-cols-4 gap-2 sm:gap-3">
+      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-3">
         {deck.map((c, i) => {
           const isMatched = matched.includes(c.pairId)
           const open = isMatched || flipped.includes(i)
@@ -186,7 +186,7 @@ export function MemoryMatch({ pools, onStart, onComplete, onAbandon }: Props) {
           return (
             <button key={c.key} onClick={() => flip(i)} disabled={isMatched}
               aria-label={open ? `${c.kind === 'term' ? 'Istilah' : 'Arti'}: ${c.text}` : 'Kartu tertutup'}
-              className="flip aspect-[4/5] sm:aspect-[5/4] w-full rounded-xl focus-visible:ring-offset-2">
+              className="flip aspect-[4/5] sm:aspect-[4/3] w-full rounded-xl focus-visible:ring-offset-2">
               <div className={`flip-inner h-full w-full ${open ? 'is-open' : ''} ${isWrong ? 'shake' : ''}`}>
                 <div className="flip-face rounded-xl bg-ink grid place-items-center border border-ink hover:bg-[#2a2a30] transition-colors">
                   <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden className="opacity-70"><path d="M7 15h4v4H7zm5 0h4v4h-4zm5 0h4v4h-4zm-5-5h4v4h-4zm5 0h4v4h-4zm5 5h3v4h-3z" fill="#fff" /></svg>
@@ -194,7 +194,7 @@ export function MemoryMatch({ pools, onStart, onComplete, onAbandon }: Props) {
                 <div className={`flip-face flip-back rounded-xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center text-center transition-colors
                   ${isMatched ? 'bg-ok-50 border-ok-500' : isWrong ? 'bg-bad-50 border-bad-500' : c.kind === 'term' ? 'bg-white border-brand-500' : 'bg-brand-50 border-brand-100'}`}>
                   <span className={`text-[9px] sm:text-[10px] uppercase tracking-wider font-medium mb-0.5 ${isMatched ? 'text-ok-700' : 'text-ink-mute'}`}>{c.kind === 'term' ? 'Istilah' : 'Arti'}</span>
-                  <span className="text-[11px] sm:text-sm font-medium leading-tight break-words hyphens-auto">{c.text}</span>
+                  <span className={`font-medium leading-tight break-words hyphens-auto ${c.text.length > 45 ? 'text-[10px] sm:text-xs' : 'text-[11px] sm:text-sm'}`}>{c.text}</span>
                 </div>
               </div>
             </button>

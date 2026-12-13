@@ -147,7 +147,7 @@ export function WhatsMissing({ variant = 'missing', onStart, onAnswer, onComplet
       </div>
 
       <div className="card p-5 sm:p-7">
-        {scenario ? <h2 className="text-base font-semibold leading-relaxed">{q.prompt}</h2> : <>
+        {scenario ? <><div className="text-xs text-ink-mute">Soal {idx + 1} — {q.prompt.split('\n')[0]}</div><h2 className="mt-1 text-base font-semibold leading-relaxed">{q.prompt.split('\n').slice(1).join(' ')}</h2></> : <>
         <div className="text-xs text-ink-mute">{q.prompt}</div>
         <h2 className="mt-1 text-base font-semibold">{blankCount > 1 ? 'Apa saja istilah yang hilang?' : 'Apa yang hilang?'}</h2></>}
 
