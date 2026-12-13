@@ -12,7 +12,7 @@ import { DIFFICULTIES } from '../games/memory/scoring'
 import { Bingo } from '../games/bingo/Bingo'
 import { WhatsMissing, type MissingSummary } from '../games/missing/WhatsMissing'
 
-const PLAYABLE = ['memory_match', 'whats_missing', 'bingo']
+const PLAYABLE = ['memory_match', 'whats_missing', 'bingo', 'scenario_cards']
 
 export default function Play() {
   const { slug } = useParams()
@@ -103,7 +103,7 @@ function GameStage({ game }: { game: Game }) {
       <GameHeader game={game} />
       {game.type === 'bingo' ? <Bingo gameId={game.id} /> : game.type === 'memory_match'
         ? <MemoryStage key={round} game={game} onStart={startSession} onComplete={completeMemory} onAbandon={abandon} />
-        : <MissingStage key={round} game={game} onStart={startSession} onComplete={completeMissing} onAbandon={() => abandon()} sessionId={sessionId} />}
+        : <MissingStage key={round} game={game} variant={game.type === 'scenario_cards' ? 'scenario' : 'missing'} onStart={startSession} onComplete={completeMissing} onAbandon={() => abandon()} sessionId={sessionId} />}
     </>
   )
 }
@@ -132,8 +132,8 @@ function MemoryStage({ game, onStart, onComplete, onAbandon }: {
   return <MemoryMatch pools={pools} onStart={onStart} onComplete={onComplete} onAbandon={onAbandon} />
 }
 
-function MissingStage({ game, onStart, onComplete, onAbandon, sessionId }: {
-  game: Game; onStart: (level: string) => Promise<void>; onComplete: (s: MissingSummary) => void; onAbandon: () => void; sessionId: { current: string | null }
+function MissingStage({ game, variant, onStart, onComplete, onAbandon, sessionId }: {
+  game: Game; variant: 'missing' | 'scenario'; onStart: (level: string) => Promise<void>; onComplete: (s: MissingSummary) => void; onAbandon: () => void; sessionId: { current: string | null }
 }) {
   async function start(level: MemoryDifficulty) {
     const qs = await api.getQuestions(game.id, level)
@@ -142,7 +142,7 @@ function MissingStage({ game, onStart, onComplete, onAbandon, sessionId }: {
     return qs
   }
   return (
-    <WhatsMissing onStart={start} onComplete={onComplete} onAbandon={onAbandon}
+    <WhatsMissing variant={variant} onStart={start} onComplete={onComplete} onAbandon={onAbandon}
       onAnswer={(qid, answer, seconds) => api.answerQuestion(sessionId.current!, qid, answer, seconds)} />
   )
 }

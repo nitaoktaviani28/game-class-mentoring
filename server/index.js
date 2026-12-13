@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs'
 import express from 'express'
 import jwt from 'jsonwebtoken'
 import mysql from 'mysql2/promise'
-import { BINGO, CONTENT_VERSION, GAMES, TOPIC, WHATS_MISSING } from './seeds.js'
+import { BINGO, CONTENT_VERSION, GAMES, SCENARIOS, TOPIC, WHATS_MISSING } from './seeds.js'
 
 const { DB_HOST = 'mysql', DB_USER = 'playground', DB_PASSWORD, DB_NAME = 'playground', JWT_SECRET, ADMIN_EMAIL = '', PORT = 3001 } = process.env
 if (!JWT_SECRET || !DB_PASSWORD) { console.error('JWT_SECRET and DB_PASSWORD are required'); process.exit(1) }
@@ -44,6 +44,15 @@ async function syncContent() {
         await q('INSERT INTO questions (id, game_id, prompt, options, correct_index, explanation, sort_order, level) VALUES (?,?,?,?,0,?,?,?)',
           [crypto.randomUUID(), mg.id, r.prompt, JSON.stringify({ sequence: r.sequence, answers: r.answers, choices: r.choices }), r.explanation, i, level])
     await q("UPDATE games SET status = 'available' WHERE id = ?", [mg.id])
+  }
+  const [sg] = await q("SELECT id FROM games WHERE slug = 'scenario-cards'")
+  if (sg) {
+    await q('DELETE FROM questions WHERE game_id = ?', [sg.id])
+    for (const [level, rounds] of Object.entries(SCENARIOS))
+      for (const [n, r] of rounds.entries())
+        await q('INSERT INTO questions (id, game_id, prompt, options, correct_index, explanation, sort_order, level) VALUES (?,?,?,?,0,?,?,?)',
+          [crypto.randomUUID(), sg.id, r.prompt, JSON.stringify({ sequence: [null], answers: r.answers, choices: r.choices }), r.explanation, n, level])
+    await q("UPDATE games SET status = 'available' WHERE id = ?", [sg.id])
   }
   const [bg] = await q("SELECT id FROM games WHERE slug = 'docker-bingo'")
   if (bg) {
@@ -125,7 +134,7 @@ function validGame(b) {
   if (!types.includes(b.type)) return 'Tipe game tidak valid'
   if (!['Beginner', 'Intermediate', 'Advanced'].includes(b.difficulty)) return 'Tingkat kesulitan tidak valid'
   if (!['available', 'coming_soon'].includes(b.status)) return 'Status tidak valid'
-  if (b.status === 'available' && !['memory_match', 'whats_missing', 'bingo'].includes(b.type)) return 'Tipe game ini belum bisa dimainkan'
+  if (b.status === 'available' && !['memory_match', 'whats_missing', 'bingo', 'scenario_cards'].includes(b.type)) return 'Tipe game ini belum bisa dimainkan'
   if (b.type === 'memory_match' && !['sesi1', 'sesi2'].every((l) => (b.config?.levels?.[l]?.pairs?.length ?? 0) >= 4)) return 'Kartu Pasangan butuh minimal 4 pasangan di tiap sesi'
   return null
 }

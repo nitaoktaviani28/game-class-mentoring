@@ -2,7 +2,7 @@
 //   sesi1 = Dasar     : Pengenalan Container, Pengenalan Docker, Perintah Dasar, Docker Networking, Pengenalan Docker Compose
 //   sesi2 = Lanjutan  : Pengenalan Dockerfile, Docker Registry, Docker Compose
 // Naikkan CONTENT_VERSION setiap kali isi di bawah diubah; syncContent() menerapkannya sekali ke database yang sudah ada.
-export const CONTENT_VERSION = 11
+export const CONTENT_VERSION = 12
 
 export const TOPIC = { slug: 'docker-fundamentals', name: 'Dasar-dasar Docker', description: 'Container, image, jaringan, Dockerfile, registry, dan Compose.' }
 
@@ -45,7 +45,7 @@ export const GAMES = {
   'whats-missing': { title: 'Apa yang Hilang?', description: 'Temukan istilah Docker yang hilang dari sebuah urutan. Pilih Sesi 1 atau Sesi 2.' },
   'odd-one-out': { title: 'Cari yang Beda', description: 'Pilih istilah yang tidak sejenis dengan tiga lainnya.' },
   'docker-bingo': { title: 'Bingo Docker', description: 'Tandai konsep di kartumu saat instruktur membacakan deskripsinya.' },
-  'scenario-cards': { title: 'Kartu Skenario Docker', description: 'Pilih solusi Docker terbaik untuk situasi dunia nyata.' },
+  'scenario-cards': { title: 'Kartu Skenario Docker', description: 'Baca sebuah situasi, lalu pilih apa yang harus dilakukan. Sesi 1: Docker & network. Sesi 2: Dockerfile & Compose.' },
 }
 
 // null = istilah yang disembunyikan
@@ -93,6 +93,45 @@ export const WHATS_MISSING = {
       explanation: 'Named volume hidup terpisah dari container, sehingga data bertahan walau container dihapus dan dibuat ulang.' },
     { prompt: 'Siklus kerja Compose', sequence: ['docker compose build', 'docker compose up -d', null, 'docker compose down'], answers: ['docker compose ps'], choices: ['docker compose ps', 'docker push', 'docker tag', 'docker rm'],
       explanation: 'docker compose ps memastikan semua layanan sudah berjalan sebelum kamu mematikannya.' },
+  ],
+}
+
+// Kartu Skenario: situasi + empat pilihan tindakan. a = jawaban benar (pilihan lain = pengecoh).
+const sc = (prompt, a, wrong, explanation) => ({ prompt, answers: [a], choices: [a, ...wrong], explanation })
+export const SCENARIOS = {
+  sesi1: [
+    sc('Aplikasimu jalan di laptopmu, tapi error di laptop teman. Apa yang harus dilakukan?', 'Jadikan aplikasi itu container',
+      ['Install ulang OS di laptop teman', 'Kirim aplikasinya lewat file zip', 'Pasang VM besar di laptop teman'],
+      'Container membawa aplikasi beserta dependensinya dalam satu paket, jadi jalannya sama di komputer mana pun yang punya Docker.'),
+    sc('Sebuah container sudah tidak dipakai dan mau dibersihkan. Apa yang harus dilakukan?', 'Hentikan container, lalu hapus',
+      ['Hapus image-nya saja', 'Unduh ulang image-nya', 'Lihat daftar container saja'],
+      'Container dihentikan dulu dengan docker stop, lalu dihapus dengan docker rm.'),
+    sc('Container web dan container database harus saling terhubung. Apa yang harus dilakukan?', 'Taruh keduanya di bridge network yang sama, misalnya my-network',
+      ['Taruh web di my-network dan database di network none', 'Taruh keduanya di network none', 'Hapus salah satu container'],
+      'Bridge adalah network yang menghubungkan container di satu host. Container di bridge network yang sama bisa saling terhubung, bahkan lewat nama container. Perintahnya: docker network create my-network, lalu docker run --network my-network ...'),
+    sc('Sebuah container harus terisolasi dan tidak boleh terhubung ke jaringan mana pun. Apa yang harus dilakukan?', 'Jalankan container dengan network none',
+      ['Taruh container di bridge network my-network', 'Beri nama pada container', 'Hapus image-nya'],
+      'Network none mematikan semua jaringan pada container, sehingga benar-benar terisolasi. Perintahnya: docker run --network none ...'),
+  ],
+  sesi2: [
+    sc('Kamu mau membuat image dari kode aplikasimu sendiri. Apa yang harus dilakukan?', 'Tulis Dockerfile, lalu build menjadi image',
+      ['Unduh image dari registry', 'Hentikan container', 'Hapus image lama'],
+      'Dockerfile adalah resep untuk membuat image. Setelah ditulis, jalankan docker build.'),
+    sc('Image aplikasimu harus berasal dari image dasar Node.js. Apa yang harus dilakukan?', 'Tulis FROM node di baris pertama Dockerfile',
+      ['Tulis CMD node di akhir Dockerfile', 'Tulis EXPOSE node', 'Tulis WORKDIR node'],
+      'FROM menentukan image dasar dan selalu menjadi instruksi pertama di Dockerfile.'),
+    sc('Aplikasi perlu memasang dependensi saat image dibuat, misalnya npm install. Apa yang harus dilakukan?', 'Jalankan perintah itu di Dockerfile dengan RUN',
+      ['Taruh di CMD', 'Tulis di EXPOSE', 'Taruh di FROM'],
+      'RUN menjalankan perintah saat proses build image. CMD baru berjalan saat container dimulai.'),
+    sc('Aplikasimu terdiri dari web, API, dan database, dan semuanya harus jalan bersamaan. Apa yang harus dilakukan?', 'Tulis semuanya di Compose file, lalu jalankan sekali',
+      ['Jalankan tiga container satu per satu secara manual', 'Gabungkan semuanya dalam satu image', 'Hentikan semua container'],
+      'Docker Compose mendefinisikan banyak layanan di satu file docker-compose.yml, lalu semuanya dijalankan dengan docker compose up.'),
+    sc('Data database tidak boleh hilang saat container dihapus dan dibuat ulang. Apa yang harus dilakukan?', 'Simpan datanya di volume',
+      ['Ubah isi CMD', 'Hapus image database', 'Pakai network none'],
+      'Volume hidup terpisah dari container, jadi data tetap ada walau container dihapus dan dibuat ulang.'),
+    sc('Semua layanan di Compose sudah selesai dipakai dan mau dimatikan. Apa yang harus dilakukan?', 'Matikan semuanya sekaligus dengan docker compose down',
+      ['Hapus image satu per satu', 'Matikan komputer', 'Jalankan docker compose up lagi'],
+      'docker compose down menghentikan dan menghapus semua layanan beserta jaringannya sekaligus.'),
   ],
 }
 

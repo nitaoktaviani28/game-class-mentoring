@@ -7,6 +7,8 @@ import type { AnswerFeedback, MemoryDifficulty, RoundQuestion } from '../../lib/
 export interface MissingSummary { score: number; correct: number; incorrect: number; durationSeconds: number }
 
 interface Props {
+  /** 'scenario' shows a situation with action cards instead of a term sequence. */
+  variant?: 'missing' | 'scenario'
   /** Creates the session for the chosen level and returns that level's questions. */
   onStart: (level: MemoryDifficulty) => Promise<RoundQuestion[]>
   onAnswer: (questionId: string, answer: string[], seconds: number) => Promise<AnswerFeedback>
@@ -20,7 +22,7 @@ const shuffle = <T,>(xs: T[]) => {
   return a
 }
 
-export function WhatsMissing({ onStart, onAnswer, onComplete, onAbandon }: Props) {
+export function WhatsMissing({ variant = 'missing', onStart, onAnswer, onComplete, onAbandon }: Props) {
   const [level, setLevel] = useState<MemoryDifficulty>('sesi1')
   const [questions, setQuestions] = useState<RoundQuestion[]>([])
   const [phase, setPhase] = useState<'intro' | 'playing'>('intro')
@@ -42,6 +44,7 @@ export function WhatsMissing({ onStart, onAnswer, onComplete, onAbandon }: Props
   abandonCb.current = onAbandon
 
   const q = questions[idx]
+  const scenario = variant === 'scenario'
   const blankCount = q ? q.sequence.filter((t) => t === null).length : 0
   const choices = useMemo(() => (q ? shuffle(q.choices) : []), [q])
 
@@ -84,6 +87,10 @@ export function WhatsMissing({ onStart, onAnswer, onComplete, onAbandon }: Props
     const nextEmpty = next.findIndex((s) => s === null)
     if (nextEmpty !== -1) setActiveSlot(nextEmpty)
   }
+  function pickOne(term: string) {
+    if (feedback || submitting) return
+    setSlots([term])
+  }
   function clickSlot(i: number) {
     if (feedback || submitting) return
     if (slots[i] !== null) setSlots(slots.map((s, j) => (j === i ? null : s)))
@@ -111,15 +118,15 @@ export function WhatsMissing({ onStart, onAnswer, onComplete, onAbandon }: Props
     return (
       <div className="card p-6 sm:p-8 max-w-2xl mx-auto">
         <h2 className="text-lg font-semibold">Cara bermain</h2>
-        <div className="mt-4 rounded-lg border border-line bg-canvas p-4 flex flex-wrap items-center gap-2 text-sm" aria-hidden>
+        {!scenario && <div className="mt-4 rounded-lg border border-line bg-canvas p-4 flex flex-wrap items-center gap-2 text-sm" aria-hidden>
           <Chip>Dockerfile</Chip><Arrow /><Chip blank>?</Chip><Arrow /><Chip>Container</Chip>
-        </div>
+        </div>}
         <ol className="mt-4 space-y-2 text-sm text-ink-soft">
-          <li className="flex gap-3"><Step n={1} />Muncul urutan istilah Docker dengan satu atau dua istilah yang disembunyikan.</li>
-          <li className="flex gap-3"><Step n={2} />Ketuk istilah dari pilihan untuk mengisi tiap kotak kosong, lalu tekan Periksa.</li>
+          <li className="flex gap-3"><Step n={1} />{scenario ? 'Muncul sebuah situasi nyata beserta pertanyaan "Apa yang harus dilakukan?".' : 'Muncul urutan istilah Docker dengan satu atau dua istilah yang disembunyikan.'}</li>
+          <li className="flex gap-3"><Step n={2} />{scenario ? 'Pilih satu kartu jawaban yang paling tepat, lalu tekan Periksa.' : 'Ketuk istilah dari pilihan untuk mengisi tiap kotak kosong, lalu tekan Periksa.'}</li>
           <li className="flex gap-3"><Step n={3} />Jawaban benar bernilai 100 poin, ditambah hingga 45 poin jika dijawab dalam 15 detik.</li>
         </ol>
-        <div className="mt-6"><LevelPicker value={level} onChange={setLevel} hints={{ sesi1: "8 ronde", sesi2: "8 ronde" }} /></div>
+        <div className="mt-6"><LevelPicker value={level} onChange={setLevel} hints={scenario ? { sesi1: '4 skenario · Docker & network', sesi2: '6 skenario · Dockerfile & Compose' } : { sesi1: '6 ronde', sesi2: '8 ronde' }} /></div>
         {error && <p className="mt-3 text-sm text-bad-700" role="alert">Gagal memulai: {error}</p>}
         <Button className="mt-5 w-full sm:w-auto" onClick={start} loading={starting}>Mulai game</Button>
       </div>
@@ -142,10 +149,11 @@ export function WhatsMissing({ onStart, onAnswer, onComplete, onAbandon }: Props
       </div>
 
       <div className="card p-5 sm:p-7">
+        {scenario ? <h2 className="text-base font-semibold leading-relaxed">{q.prompt}</h2> : <>
         <div className="text-xs text-ink-mute">{q.prompt}</div>
-        <h2 className="mt-1 text-base font-semibold">{blankCount > 1 ? 'Apa saja istilah yang hilang?' : 'Apa yang hilang?'}</h2>
+        <h2 className="mt-1 text-base font-semibold">{blankCount > 1 ? 'Apa saja istilah yang hilang?' : 'Apa yang hilang?'}</h2></>}
 
-        <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Urutan">
+        {!scenario && <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Urutan">
           {q.sequence.map((term, i) => {
             const arrow = i > 0 ? <Arrow key={`a${i}`} /> : null
             if (term !== null) return <span key={i} className="contents">{arrow}<Chip>{term}</Chip></span>
@@ -166,14 +174,14 @@ export function WhatsMissing({ onStart, onAnswer, onComplete, onAbandon }: Props
               </span>
             )
           })}
-        </div>
+        </div>}
 
-        <div className="mt-6 grid grid-cols-2 gap-2">
+        <div className={scenario ? 'mt-5 grid grid-cols-1 gap-2' : 'mt-6 grid grid-cols-2 gap-2'}>
           {choices.map((c) => {
             const used = slots.includes(c)
             return (
-              <button key={c} onClick={() => pick(c)} disabled={used || !!feedback}
-                className={`h-11 px-3 rounded-lg border text-sm font-medium transition-colors ${used ? 'bg-black/5 text-ink-mute border-line' : 'bg-white border-line-strong hover:border-brand-500 hover:bg-brand-50 disabled:hover:bg-white disabled:hover:border-line-strong'} disabled:opacity-60`}>
+              <button key={c} onClick={() => (scenario ? pickOne(c) : pick(c))} disabled={(!scenario && used) || !!feedback}
+                className={`${scenario ? 'min-h-12 py-2 text-left' : 'h-11'} px-3 rounded-lg border text-sm font-medium transition-colors ${scenario && used ? 'bg-brand-50 border-brand-500 text-brand-700' : used ? 'bg-black/5 text-ink-mute border-line' : 'bg-white border-line-strong hover:border-brand-500 hover:bg-brand-50 disabled:hover:bg-white disabled:hover:border-line-strong'} disabled:opacity-60`}>
                 {c}
               </button>
             )

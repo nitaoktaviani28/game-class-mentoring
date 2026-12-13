@@ -19,7 +19,7 @@ export function GameCard({ game, best }: { game: Game; best?: number }) {
         <h3 className={`mt-1 text-base font-semibold ${ready ? '' : 'text-ink-soft'}`}>{game.title}</h3>
         <p className="mt-1 text-sm text-ink-soft flex-1">{game.description}</p>
         <div className="mt-4 flex items-center gap-2 text-xs text-ink-mute">
-          {['memory_match', 'whats_missing', 'bingo'].includes(game.type)
+          {['memory_match', 'whats_missing', 'bingo', 'scenario_cards'].includes(game.type)
             ? <><Badge tone="ok">Sesi 1</Badge><Badge tone="grape">Sesi 2</Badge></>
             : <Badge tone={levelTone[game.difficulty]}>{levelLabel(game.difficulty)}</Badge>}
           <span>~{game.duration_min} mnt</span>
