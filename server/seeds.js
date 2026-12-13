@@ -1,7 +1,7 @@
 // Konten bawaan (bahasa Indonesia), satu sesi saja (id internal 'sesi1').
 //   Semua game: soal sama untuk semua pemain. Apa yang Hilang memakai 10 soal pertama; urutan kartu di Kartu Pasangan tetap diacak.
 // Naikkan CONTENT_VERSION setiap kali isi di bawah diubah; syncContent() menerapkannya sekali ke database yang sudah ada.
-export const CONTENT_VERSION = 14
+export const CONTENT_VERSION = 15
 
 export const TOPIC = { slug: 'docker-fundamentals', name: 'Dasar-dasar Docker', description: 'Container, image, jaringan, Dockerfile, registry, dan Compose.' }
 
@@ -21,9 +21,8 @@ export const GAMES = {
         p('a6', 'Docker Host', 'Komputer tempat Docker berjalan, termasuk Docker Daemon, Image, dan Container.'),
         p('a7', 'Image', 'Cetakan atau resep yang digunakan sebagai dasar untuk membuat Container.'),
         p('a8', 'Registry', 'Tempat untuk menyimpan, mencari, dan mengambil Docker Image.'),
-        p('a9', 'Docker Engine', 'Mesin utama Docker yang digunakan untuk membangun dan menjalankan Container.'),
-        p('a10', 'Docker Hub', 'Gudang online untuk menyimpan, mencari, dan mengunduh Docker Image.'),
-        p('a11', 'Ringan & cepat', 'Salah satu kelebihan Container dibandingkan Virtual Machine.'),
+        p('a9', 'Docker Hub', 'Gudang online untuk menyimpan, mencari, dan mengunduh Docker Image.'),
+        p('a10', 'Ringan & cepat', 'Salah satu kelebihan Container dibandingkan Virtual Machine.'),
       ] },
     } },
   },

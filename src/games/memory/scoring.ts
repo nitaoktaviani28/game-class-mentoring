@@ -3,7 +3,7 @@ import type { MemoryDifficulty } from '../../lib/types'
 import { LEVELS } from '../../lib/levels'
 
 export const DIFFICULTIES: Record<MemoryDifficulty, { label: string; pairs: number; multiplier: number; hint: string }> = {
-  sesi1: { label: LEVELS.sesi1.label, pairs: 11, multiplier: LEVELS.sesi1.multiplier, hint: '11 pasang · 22 kartu' },
+  sesi1: { label: LEVELS.sesi1.label, pairs: 10, multiplier: LEVELS.sesi1.multiplier, hint: '10 pasang · 20 kartu' },
   sesi2: { label: LEVELS.sesi2.label, pairs: 8, multiplier: LEVELS.sesi2.multiplier, hint: '8 pasang · 16 kartu' },
 }
 

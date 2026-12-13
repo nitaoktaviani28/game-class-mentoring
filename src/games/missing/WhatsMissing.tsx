@@ -15,12 +15,6 @@ interface Props {
   onAbandon?: () => void
 }
 
-const shuffle = <T,>(xs: T[]) => {
-  const a = [...xs]
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
-  return a
-}
-
 export function WhatsMissing({ variant = 'missing', onStart, onAnswer, onComplete, onAbandon }: Props) {
   const [level] = useState<MemoryDifficulty>('sesi1')
   const [questions, setQuestions] = useState<RoundQuestion[]>([])
@@ -45,7 +39,8 @@ export function WhatsMissing({ variant = 'missing', onStart, onAnswer, onComplet
   const q = questions[idx]
   const scenario = variant === 'scenario'
   const blankCount = q ? q.sequence.filter((t) => t === null).length : 0
-  const choices = useMemo(() => (q ? shuffle(q.choices) : []), [q])
+  // Urutan pilihan tetap (diputar sesuai nomor soal) agar sama untuk semua pemain, tapi jawaban benar tidak selalu di posisi pertama.
+  const choices = useMemo(() => (q ? q.choices.map((_, k) => q.choices[(k + q.choices.length - (idx % q.choices.length)) % q.choices.length]) : []), [q, idx])
 
   // Timer
   useEffect(() => {

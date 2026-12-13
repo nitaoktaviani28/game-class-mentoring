@@ -189,7 +189,7 @@ app.post('/api/sessions', auth, wrap(async (req, res) => {
 }))
 
 // Scoring mirrors src/games/memory/scoring.ts. The server recomputes it, so clients cannot submit arbitrary scores.
-const DIFF = { sesi1: { pairs: 11, mult: 1 }, sesi2: { pairs: 8, mult: 1.5 } }
+const DIFF = { sesi1: { pairs: 10, mult: 1 }, sesi2: { pairs: 8, mult: 1.5 } }
 const LEVEL_MULT = { sesi1: 1, sesi2: 1.5 }
 const computeScore = (pairs, mistakes, seconds, mult) =>
   Math.round(Math.max(0, pairs * 100 - mistakes * 10 + Math.max(0, pairs * 10 - seconds) * 2) * mult)
