@@ -331,8 +331,9 @@ app.post('/api/bingo/rounds/:id/join', auth, wrap(async (req, res) => {
     return res.json({ session_id: ex.id })
   }
   const [g] = await q('SELECT topic_id FROM games WHERE id = ?', [r.game_id])
-  const pool = await q('SELECT id FROM questions WHERE game_id = ? AND level = ?', [r.game_id, r.level])
-  const cells = shuffleArr(pool.map((p) => p.id)).slice(0, BINGO_CELLS)
+  // Semua peserta mendapat kartu yang sama (urutan tetap) supaya bisa dikerjakan bersamaan.
+  const pool = await q('SELECT id FROM questions WHERE game_id = ? AND level = ? ORDER BY sort_order, id', [r.game_id, r.level])
+  const cells = pool.map((p) => p.id).slice(0, BINGO_CELLS)
   const sid = crypto.randomUUID()
   await q('INSERT INTO game_sessions (id, user_id, game_id, topic_id, difficulty, details) VALUES (?,?,?,?,?,?)', [sid, req.user.id, r.game_id, g.topic_id, r.level, '{}'])
   await q('INSERT INTO bingo_cards (session_id, round_id, cells, marks) VALUES (?,?,?,?)', [sid, r.id, JSON.stringify(cells), '[]'])

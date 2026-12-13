@@ -2,7 +2,7 @@
 //   sesi1 = Dasar     : Pengenalan Container, Pengenalan Docker, Perintah Dasar, Docker Networking, Pengenalan Docker Compose
 //   sesi2 = Lanjutan  : Pengenalan Dockerfile, Docker Registry, Docker Compose
 // Naikkan CONTENT_VERSION setiap kali isi di bawah diubah; syncContent() menerapkannya sekali ke database yang sudah ada.
-export const CONTENT_VERSION = 9
+export const CONTENT_VERSION = 10
 
 export const TOPIC = { slug: 'docker-fundamentals', name: 'Dasar-dasar Docker', description: 'Container, image, jaringan, Dockerfile, registry, dan Compose.' }
 
@@ -122,25 +122,21 @@ export const BINGO = {
     b('docker compose up', 'Perintah untuk membuat dan menjalankan semua layanan di Compose file.'),
   ],
   sesi2: [
-    b('FROM', 'Instruksi Dockerfile pertama yang menentukan base image.'),
-    b('RUN', 'Instruksi yang menjalankan perintah saat proses build image, misalnya memasang paket.'),
-    b('CMD', 'Instruksi yang menentukan perintah bawaan saat container dimulai.'),
-    b('ENTRYPOINT', 'Instruksi yang menetapkan program utama container yang selalu dijalankan.'),
-    b('COPY', 'Instruksi yang menyalin file dari host ke dalam image.'),
-    b('WORKDIR', 'Instruksi yang menetapkan direktori kerja di dalam image.'),
-    b('EXPOSE', 'Instruksi yang mendokumentasikan port yang dipakai aplikasi di dalam container.'),
-    b('ENV', 'Instruksi untuk mengatur variabel lingkungan di dalam image.'),
-    b('docker build', 'Perintah untuk membuat image dari sebuah Dockerfile.'),
-    b('.dockerignore', 'File yang mengecualikan berkas tertentu dari konteks build.'),
-    b('Multi-stage build', 'Teknik memakai beberapa FROM agar image akhir menjadi lebih kecil.'),
-    b('Layer cache', 'Mekanisme yang memakai ulang layer yang tidak berubah agar build lebih cepat.'),
-    b('Registry', 'Layanan penyimpanan dan distribusi image Docker.'),
-    b('docker tag', 'Perintah untuk memberi nama dan versi pada sebuah image.'),
-    b('docker push', 'Perintah untuk mengunggah image ke registry.'),
-    b('docker login', 'Perintah untuk masuk ke registry sebelum push atau pull dari repositori privat.'),
-    b('Private registry', 'Registry milik sendiri yang hanya bisa diakses pengguna tertentu.'),
-    b('depends_on', 'Kunci Compose yang mengatur urutan start antar layanan.'),
-    b('Named volume', 'Volume bernama yang menyimpan data di luar siklus hidup container.'),
-    b('docker compose down', 'Perintah untuk menghentikan dan menghapus layanan beserta jaringannya.'),
+    b('Dockerfile', 'File teks berisi resep langkah-langkah untuk membuat image.'),
+    b('FROM', 'Baris pertama Dockerfile. Instruksi apa yang menentukan image dasar?'),
+    b('WORKDIR', 'Instruksi apa yang menetapkan folder kerja di dalam image?'),
+    b('COPY', 'Instruksi apa yang menyalin file dari komputer kita ke dalam image?'),
+    b('RUN', 'Instruksi apa yang menjalankan perintah saat build, misalnya npm install?'),
+    b('CMD', 'Instruksi apa yang menentukan perintah bawaan saat container mulai?'),
+    b('EXPOSE', 'Instruksi apa yang mencatat port yang dipakai aplikasi di dalam container?'),
+    b('docker build', 'Command apa yang dipakai untuk membuat image dari Dockerfile?'),
+    b('docker build -t', 'Opsi build apa yang memberi nama (tag) pada image?'),
+    b('Image', 'Docker build menghasilkan apa?'),
+    b('Container', 'Setelah menjalankan docker run dengan sebuah image, image itu akan jadi apa?'),
+    b('docker run', 'Command apa yang membuat dan menjalankan container dari sebuah image?'),
+    b('Registry', 'Image diambil dari mana ketika kita menjalankan docker pull?'),
+    b('Docker Hub', 'Registry publik milik Docker tempat image seperti nginx diambil.'),
+    b('docker pull', 'Command apa yang mengunduh image dari registry?'),
+    b('docker push', 'Command apa yang mengunggah image kita ke registry?'),
   ],
 }
