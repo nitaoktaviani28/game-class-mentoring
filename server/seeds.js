@@ -2,7 +2,7 @@
 //   sesi1 = Dasar     : Pengenalan Container, Pengenalan Docker, Perintah Dasar, Docker Networking, Pengenalan Docker Compose
 //   sesi2 = Lanjutan  : Pengenalan Dockerfile, Docker Registry, Docker Compose
 // Naikkan CONTENT_VERSION setiap kali isi di bawah diubah; syncContent() menerapkannya sekali ke database yang sudah ada.
-export const CONTENT_VERSION = 7
+export const CONTENT_VERSION = 8
 
 export const TOPIC = { slug: 'docker-fundamentals', name: 'Dasar-dasar Docker', description: 'Container, image, jaringan, Dockerfile, registry, dan Compose.' }
 
@@ -49,26 +49,30 @@ export const GAMES = {
 // null = istilah yang disembunyikan
 export const WHATS_MISSING = {
   sesi1: [
-    { prompt: 'Dari image ke aplikasi yang berjalan', sequence: ['Image', 'docker run', null], answers: ['Container'], choices: ['Container', 'Volume', 'Network', 'Compose'],
-      explanation: 'Menjalankan sebuah image dengan docker run menghasilkan container.' },
-    { prompt: 'Ambil image lalu jalankan', sequence: ['docker images', 'docker pull', null], answers: ['docker run'], choices: ['docker run', 'docker rmi', 'docker rm', 'docker stop'],
-      explanation: 'Setelah image di-pull, jalankan dengan docker run untuk membuat container.' },
-    { prompt: 'Lihat container yang sedang jalan', sequence: ['Container berjalan', null, 'Daftar container'], answers: ['docker ps'], choices: ['docker ps', 'docker images', 'docker pull', 'docker rmi'],
+    { prompt: 'Melihat daftar container yang berjalan', sequence: ['docker', null], answers: ['ps'], choices: ['ps', 'images', 'pull', 'rmi'],
       explanation: 'docker ps menampilkan daftar container yang sedang berjalan.' },
-    { prompt: 'Beri nama container sendiri', sequence: ['docker run', null, 'nama-container', 'nama-image'], answers: ['--name'], choices: ['--name', '-d', 'exec', 'rmi'],
-      explanation: 'Opsi --name memberi nama container, mis. docker run --name=web nginx.' },
-    { prompt: 'Jalankan di latar belakang', sequence: ['docker run', null, 'nama-image'], answers: ['-d'], choices: ['-d', '--name', 'rm', 'pull'],
-      explanation: '-d (detach) membuat container berjalan di background sehingga terminal tetap bebas.' },
-    { prompt: 'Siklus hidup container', sequence: ['docker run', 'docker stop', null, 'docker stop', 'docker rm'], answers: ['docker start'], choices: ['docker start', 'docker pull', 'docker rmi', 'docker images'],
-      explanation: 'Container yang sudah dihentikan bisa dinyalakan lagi dengan docker start.' },
-    { prompt: 'Bersihkan container', sequence: ['docker ps', 'docker stop', null], answers: ['docker rm'], choices: ['docker rm', 'docker rmi', 'docker pull', 'docker start'],
-      explanation: 'docker rm menghapus container, dan container harus di-stop dahulu.' },
-    { prompt: 'Masuk ke container yang sudah jalan', sequence: ['docker run -d', 'docker ps', null, 'docker rm'], answers: ['docker exec'], choices: ['docker exec', 'docker pull', 'docker images', 'docker rmi'],
-      explanation: 'docker exec menjalankan perintah di dalam container yang sudah berjalan.' },
-    { prompt: 'Bersihkan image', sequence: ['docker images', null, 'docker images'], answers: ['docker rmi'], choices: ['docker rmi', 'docker rm', 'docker stop', 'docker ps'],
-      explanation: 'docker rmi menghapus image; docker rm khusus untuk container.' },
-    { prompt: 'Pilih versi image tertentu', sequence: ['docker pull nginx', null, 'versi'], answers: [':tag'], choices: [':tag', '--name', '-d', 'exec'],
-      explanation: 'Tambahkan tag setelah nama image, mis. docker pull nginx:1.25.' },
+    { prompt: 'Menjalankan container dengan nama sendiri', sequence: ['docker run', null, '=web', 'nginx'], answers: ['--name'], choices: ['--name', '-d', 'exec', 'rm'],
+      explanation: 'Opsi --name memberi nama pada container: docker run --name=<nama container> <nama image>.' },
+    { prompt: 'Menjalankan container di background', sequence: ['docker run', null, 'nginx'], answers: ['-d'], choices: ['-d', '--name', 'rm', 'pull'],
+      explanation: '-d (detach) menjalankan container di background: docker run -d <nama image>.' },
+    { prompt: 'Menghentikan container', sequence: ['docker', null, 'web'], answers: ['stop'], choices: ['stop', 'start', 'rm', 'exec'],
+      explanation: 'docker stop <nama / id container> menghentikan container yang berjalan.' },
+    { prompt: 'Menjalankan lagi container yang tadi berhenti', sequence: ['docker', null, 'web'], answers: ['start'], choices: ['start', 'run', 'stop', 'pull'],
+      explanation: 'docker start <nama / id container> menyalakan lagi container yang sudah di-stop.' },
+    { prompt: 'Menghapus container (harus sudah di-stop)', sequence: ['docker', null, 'web'], answers: ['rm'], choices: ['rm', 'rmi', 'stop', 'ps'],
+      explanation: 'docker rm menghapus container. Untuk menghapus image, pakai docker rmi.' },
+    { prompt: 'Memasukkan command saat pertama kali run', sequence: ['docker run', 'ubuntu', null], answers: ['echo hello'], choices: ['echo hello', 'docker exec', '--name', 'docker ps'],
+      explanation: 'Command ditaruh setelah nama image: docker run <image name> <command>.' },
+    { prompt: 'Menjalankan perintah di container yang sudah berjalan', sequence: ['docker', null, 'web', 'ls'], answers: ['exec'], choices: ['exec', 'run', 'start', 'pull'],
+      explanation: 'docker exec <container name> <command> menjalankan perintah di container yang sudah hidup.' },
+    { prompt: 'Melihat semua image', sequence: ['docker', null], answers: ['images'], choices: ['images', 'ps', 'rmi', 'pull'],
+      explanation: 'docker images menampilkan semua image yang ada.' },
+    { prompt: 'Menghapus image', sequence: ['docker', null, 'nginx'], answers: ['rmi'], choices: ['rmi', 'rm', 'stop', 'images'],
+      explanation: 'docker rmi <image id / name> menghapus image.' },
+    { prompt: 'Mengunduh image', sequence: ['docker', null, 'nginx'], answers: ['pull'], choices: ['pull', 'push', 'run', 'images'],
+      explanation: 'docker pull <image name> mengunduh image dari registry.' },
+    { prompt: 'Mengunduh image dengan tag tertentu', sequence: ['docker pull nginx', null], answers: [':1.25'], choices: [':1.25', '--name', '-d', 'exec'],
+      explanation: 'Tag ditulis setelah nama image: docker pull <image name>:<tag>.' },
   ],
   sesi2: [
     { prompt: 'Urutan Dockerfile yang umum', sequence: ['FROM', 'WORKDIR', 'COPY', null, 'EXPOSE', null], answers: ['RUN', 'CMD'], choices: ['RUN', 'CMD', 'PULL', 'MOUNT'],
