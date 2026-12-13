@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LevelPicker } from '../../components/LevelPicker'
 import { Badge, Button, EmptyState, ErrorState, Loading, PageHeader, Section, Stat, Table, Td } from '../../components/ui'
 import { api } from '../../lib/api'
 import { LEVELS } from '../../lib/levels'
@@ -22,7 +21,7 @@ export default function BingoLive() {
 
 function Control({ game }: { game: Game }) {
   const active = useAsync(() => api.bingoActive(game.id), [game.id], 3000)
-  const [level, setLevel] = useState<MemoryDifficulty>('sesi1')
+  const [level] = useState<MemoryDifficulty>('sesi1')
   const [starting, setStarting] = useState(false)
   const [err, setErr] = useState('')
 
@@ -38,7 +37,6 @@ function Control({ game }: { game: Game }) {
     <div className="card p-6 max-w-2xl">
       <h2 className="text-base font-semibold">Mulai ronde baru</h2>
       <p className="mt-1 text-sm text-ink-soft">Peserta yang membuka game Bingo akan otomatis diajak bergabung. Tiap peserta mendapat kartu 4×4 yang diacak.</p>
-      <div className="mt-5"><LevelPicker value={level} onChange={setLevel} hints={{ sesi1: '20 istilah', sesi2: '20 istilah' }} /></div>
       {err && <p className="mt-3 text-sm text-bad-700" role="alert">{err}</p>}
       <Button className="mt-5" onClick={start} loading={starting}>Mulai ronde</Button>
       <p className="mt-4 text-xs text-ink-mute">Hasil ronde sebelumnya ada di <Link className="underline" to="/admin/sessions">Sesi</Link> dan <Link className="underline" to="/admin/leaderboard">Papan skor</Link>.</p>

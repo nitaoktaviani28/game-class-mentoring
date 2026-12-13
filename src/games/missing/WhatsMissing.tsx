@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { LevelPicker } from '../../components/LevelPicker'
 import { Button } from '../../components/ui'
 import { fmtDuration } from '../../lib/format'
 import type { AnswerFeedback, MemoryDifficulty, RoundQuestion } from '../../lib/types'
@@ -23,7 +22,7 @@ const shuffle = <T,>(xs: T[]) => {
 }
 
 export function WhatsMissing({ variant = 'missing', onStart, onAnswer, onComplete, onAbandon }: Props) {
-  const [level, setLevel] = useState<MemoryDifficulty>('sesi1')
+  const [level] = useState<MemoryDifficulty>('sesi1')
   const [questions, setQuestions] = useState<RoundQuestion[]>([])
   const [phase, setPhase] = useState<'intro' | 'playing'>('intro')
   const [starting, setStarting] = useState(false)
@@ -126,7 +125,6 @@ export function WhatsMissing({ variant = 'missing', onStart, onAnswer, onComplet
           <li className="flex gap-3"><Step n={2} />{scenario ? 'Pilih satu kartu jawaban yang paling tepat, lalu tekan Periksa.' : 'Ketuk istilah dari pilihan untuk mengisi tiap kotak kosong, lalu tekan Periksa.'}</li>
           <li className="flex gap-3"><Step n={3} />Jawaban benar bernilai 100 poin, ditambah hingga 45 poin jika dijawab dalam 15 detik.</li>
         </ol>
-        <div className="mt-6"><LevelPicker value={level} onChange={setLevel} hints={scenario ? { sesi1: '4 skenario · Docker & network', sesi2: '6 skenario · Dockerfile & Compose' } : { sesi1: '6 ronde', sesi2: '8 ronde' }} /></div>
         {error && <p className="mt-3 text-sm text-bad-700" role="alert">Gagal memulai: {error}</p>}
         <Button className="mt-5 w-full sm:w-auto" onClick={start} loading={starting}>Mulai game</Button>
       </div>

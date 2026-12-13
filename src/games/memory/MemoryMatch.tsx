@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { LevelPicker } from '../../components/LevelPicker'
 import { Badge, Button } from '../../components/ui'
 import { fmtDuration } from '../../lib/format'
 import type { MemoryDifficulty, MemoryPair, MemoryResult } from '../../lib/types'
@@ -33,7 +32,7 @@ interface Props {
 }
 
 export function MemoryMatch({ pools, onStart, onComplete, onAbandon }: Props) {
-  const [difficulty, setDifficulty] = useState<MemoryDifficulty>('sesi1')
+  const [difficulty] = useState<MemoryDifficulty>('sesi1')
   const pool = pools[difficulty] ?? []
   const maxPairs = pool.length
   const [phase, setPhase] = useState<'intro' | 'playing'>('intro')
@@ -151,9 +150,6 @@ export function MemoryMatch({ pools, onStart, onComplete, onAbandon }: Props) {
           <li className="flex gap-3"><Step n={2} />Kartu yang cocok tetap terbuka. Yang tidak cocok akan terbalik lagi.</li>
           <li className="flex gap-3"><Step n={3} />Selesaikan papan dengan sedikit salah dan secepat mungkin untuk skor lebih tinggi.</li>
         </ol>
-        <div className="mt-6">
-          <LevelPicker value={difficulty} onChange={setDifficulty} hints={{ sesi1: DIFFICULTIES.sesi1.hint, sesi2: DIFFICULTIES.sesi2.hint }} />
-        </div>
         <details className="mt-5 text-sm text-ink-soft">
           <summary className="cursor-pointer hover:text-ink">Cara penilaian</summary>
           <p className="mt-2">
