@@ -2,7 +2,7 @@
 //   sesi1 = Dasar     : Pengenalan Container, Pengenalan Docker, Perintah Dasar, Docker Networking, Pengenalan Docker Compose
 //   sesi2 = Lanjutan  : Pengenalan Dockerfile, Docker Registry, Docker Compose
 // Naikkan CONTENT_VERSION setiap kali isi di bawah diubah; syncContent() menerapkannya sekali ke database yang sudah ada.
-export const CONTENT_VERSION = 5
+export const CONTENT_VERSION = 6
 
 export const TOPIC = { slug: 'docker-fundamentals', name: 'Dasar-dasar Docker', description: 'Container, image, jaringan, Dockerfile, registry, dan Compose.' }
 
@@ -14,16 +14,15 @@ export const GAMES = {
     description: 'Balik kartu dan cocokkan setiap istilah Docker dengan artinya. Pilih Sesi 1 atau Sesi 2.',
     config: { levels: {
       sesi1: { pairs: [
-        p('a1', 'Container', 'Isolated application'),
-        p('a2', 'Image', 'Read-only template'),
-        p('a3', 'Docker Engine', 'Container runtime'),
-        p('a4', 'docker ps', 'List running containers'),
-        p('a5', 'docker run', 'Create & start a container'),
-        p('a6', 'docker stop', 'Stop a container'),
-        p('a7', 'Bridge', 'Default network'),
-        p('a8', 'Host', 'Use the host network'),
-        p('a9', 'Port Mapping', 'External access'),
-        p('a10', 'Compose', 'Multi-container app'),
+        p('a1', 'Container', 'Aplikasi terisolasi yang ringan'),
+        p('a2', 'Virtual Machine', 'Komputer virtual dengan OS sendiri'),
+        p('a3', 'Hypervisor', 'Pembuat & penjalan virtual machine'),
+        p('a4', 'Docker Client', 'Tempat mengetik perintah docker'),
+        p('a5', 'Docker Daemon', 'Pekerja yang menjalankan container'),
+        p('a6', 'Docker Host', 'Berisi Docker Daemon, container, dan image'),
+        p('a7', 'Image', 'Cetak biru (resep) untuk membuat container'),
+        p('a8', 'Registry', 'Tempat menyimpan image'),
+        p('a9', 'Ringan & cepat', 'Kelebihan container dibanding VM'),
       ] },
       sesi2: { pairs: [
         p('b1', 'FROM', 'Set the base image'),
