@@ -39,14 +39,14 @@ export default function Login() {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-[1.1fr_1fr]">
-      <aside className="hidden lg:flex flex-col justify-between bg-ink text-white p-12">
+      <aside className="hidden lg:flex flex-col justify-between bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-900 text-white p-12">
         <Logo className="text-white" />
         <div>
           <h1 className="text-4xl font-semibold leading-tight">Learn, Play, Explore!</h1>
           <p className="mt-4 text-white/60 max-w-md">Game interaktif untuk belajar sambil bermain. Cocokkan konsep, uji instingmu, dan lihat posisimu di papan skor!</p>
           <div className="mt-10 grid grid-cols-4 gap-2 max-w-xs" aria-hidden>
-            {['Image', 'Volume', 'Bridge', 'Registry', 'Template', 'Storage', 'Network', 'Repository'].map((t, i) => (
-              <div key={t} className={`aspect-square rounded-lg grid place-items-center text-[9px] ${i % 3 === 0 ? 'bg-brand-500 text-white' : 'bg-white/10 text-white/50'}`}>{t}</div>
+            {['Bingo', 'Memory', 'Puzzle', 'Skor', 'Tantangan', 'Kartu', 'Kuis', 'Level'].map((t, i) => (
+              <div key={t} className={`aspect-square rounded-lg grid place-items-center text-[10px] font-medium ${i % 3 === 0 ? 'bg-emerald-500 text-white' : 'bg-white/10 text-white/50'}`}>{t}</div>
             ))}
           </div>
         </div>

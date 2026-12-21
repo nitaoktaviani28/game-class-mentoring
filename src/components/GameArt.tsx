@@ -1,7 +1,7 @@
 import type React from 'react'
 import type { GameType } from '../lib/types'
 
-const INK = '#18181B', BRAND = '#1D63ED', BRAND_BG = '#DCE8FF', OK = '#2E8B57', WARN = '#D9822B', GRAPE = '#7B5BC4'
+const INK = '#18181B', BRAND = '#10B981', BRAND_BG = '#D1F5E0', OK = '#2E8B57', WARN = '#D9822B', GRAPE = '#7B5BC4'
 const Mark = ({ x, y }: { x: number; y: number }) => (
   <path transform={`translate(${x} ${y})`} d="M0 6h5v5H0zm6 0h5v5H6zm6 0h5v5h-5zM6 0h5v5H6zm6 0h5v5h-5z" fill="#fff" opacity=".75" />
 )
@@ -96,7 +96,7 @@ function Scenario() {
 }
 
 const ART: Record<GameType, { bg: string; el: () => React.ReactElement }> = {
-  memory_match: { bg: '#EEF4FF', el: Memory },
+  memory_match: { bg: '#EEFBF4', el: Memory },
   whats_missing: { bg: '#F4F0FB', el: Missing },
   odd_one_out: { bg: '#FFF4E8', el: Odd },
   bingo: { bg: '#EEF7F1', el: Bingo },

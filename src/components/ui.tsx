@@ -144,8 +144,8 @@ export function Logo({ className = '' }: { className?: string }) {
   return (
     <span className={cx('inline-flex items-center gap-2 font-semibold tracking-tight', className)}>
       <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden>
-        <rect width="32" height="32" rx="8" fill="#1D63ED" />
-        <path d="M7 15h4v4H7zm5 0h4v4h-4zm5 0h4v4h-4zm-5-5h4v4h-4zm5 0h4v4h-4zm5 5h3v4h-3z" fill="#fff" />
+        <rect width="32" height="32" rx="8" fill="#10B981" />
+        <path d="M9 14.5a2.5 2.5 0 015 0v3a2.5 2.5 0 01-5 0v-3zm9 0a2.5 2.5 0 015 0v3a2.5 2.5 0 01-5 0v-3zM14 20.5c0-.28.22-.5.5-.5h3a.5.5 0 010 1h-3a.5.5 0 01-.5-.5zM16 8l2.5 4h-5L16 8z" fill="#fff" />
       </svg>
       CiloGames
     </span>
