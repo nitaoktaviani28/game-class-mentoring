@@ -147,7 +147,7 @@ export function Logo({ className = '' }: { className?: string }) {
         <rect width="32" height="32" rx="8" fill="#1D63ED" />
         <path d="M7 15h4v4H7zm5 0h4v4h-4zm5 0h4v4h-4zm-5-5h4v4h-4zm5 0h4v4h-4zm5 5h3v4h-3z" fill="#fff" />
       </svg>
-      Docker Playground
+      CiloGames
     </span>
   )
 }

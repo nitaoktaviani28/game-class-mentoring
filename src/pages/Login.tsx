@@ -43,7 +43,7 @@ export default function Login() {
         <Logo className="text-white" />
         <div>
           <h1 className="text-4xl font-semibold leading-tight">Learn, Play, Explore!</h1>
-          <p className="mt-4 text-white/60 max-w-md">Game interaktif untuk workshop teknis. Cocokkan konsep, uji instingmu, dan lihat posisimu — dimulai dari dasar-dasar Docker.</p>
+          <p className="mt-4 text-white/60 max-w-md">Game interaktif untuk belajar sambil bermain. Cocokkan konsep, uji instingmu, dan lihat posisimu di papan skor!</p>
           <div className="mt-10 grid grid-cols-4 gap-2 max-w-xs" aria-hidden>
             {['Image', 'Volume', 'Bridge', 'Registry', 'Template', 'Storage', 'Network', 'Repository'].map((t, i) => (
               <div key={t} className={`aspect-square rounded-lg grid place-items-center text-[9px] ${i % 3 === 0 ? 'bg-brand-500 text-white' : 'bg-white/10 text-white/50'}`}>{t}</div>
