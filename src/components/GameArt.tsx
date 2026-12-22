@@ -95,12 +95,35 @@ function Scenario() {
   )
 }
 
+function Cluster() {
+  return (
+    <>
+      {/* Control Plane box */}
+      <rect x="14" y="12" width="100" height="116" rx="8" fill="#fff" stroke={BRAND} strokeWidth="2" />
+      <text x="64" y="28" textAnchor="middle" fontSize="7" fontWeight="700" fill={BRAND}>Control Plane</text>
+      {['api-server', 'etcd', 'scheduler', 'ctrl-mgr'].map((t, i) => (
+        <g key={t}><rect x={22 + (i % 2) * 44} y={36 + Math.floor(i / 2) * 28} width="40" height="22" rx="4" fill={BRAND_BG} stroke={BRAND} strokeWidth="1.5" /><text x={42 + (i % 2) * 44} y={50 + Math.floor(i / 2) * 28} textAnchor="middle" fontSize="5.5" fill={INK}>{t}</text></g>
+      ))}
+      {/* Worker Node box */}
+      <rect x="130" y="12" width="96" height="116" rx="8" fill="#fff" stroke={GRAPE} strokeWidth="2" />
+      <text x="178" y="28" textAnchor="middle" fontSize="7" fontWeight="700" fill={GRAPE}>Worker Node</text>
+      {['kubelet', 'kube-proxy', 'runtime'].map((t, i) => (
+        <g key={t}><rect x={140} y={36 + i * 28} width="76" height="22" rx="4" fill="#F4F0FB" stroke={GRAPE} strokeWidth="1.5" /><text x={178} y={50 + i * 28} textAnchor="middle" fontSize="6" fill={INK}>{t}</text></g>
+      ))}
+      {/* Arrow connecting */}
+      <path d="M114 70h16" stroke={INK} strokeWidth="2" strokeDasharray="3 3" markerEnd="url(#arr)" />
+      <defs><marker id="arr" viewBox="0 0 6 6" refX="6" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0l6 3-6 3z" fill={INK} /></marker></defs>
+    </>
+  )
+}
+
 const ART: Record<GameType, { bg: string; el: () => React.ReactElement }> = {
   memory_match: { bg: '#EEFBF4', el: Memory },
   whats_missing: { bg: '#F4F0FB', el: Missing },
   odd_one_out: { bg: '#FFF4E8', el: Odd },
   bingo: { bg: '#EEF7F1', el: Bingo },
   scenario_cards: { bg: '#F1F0EC', el: Scenario },
+  cluster_builder: { bg: '#EEF4FF', el: Cluster },
 }
 
 export function GameArt({ type, className = '' }: { type: GameType; className?: string }) {

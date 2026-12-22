@@ -10,8 +10,9 @@ import { useAsync } from '../lib/useAsync'
 import { MemoryMatch } from '../games/memory/MemoryMatch'
 import { Bingo } from '../games/bingo/Bingo'
 import { WhatsMissing, type MissingSummary } from '../games/missing/WhatsMissing'
+import { ClusterBuilder, type ClusterResult } from '../games/cluster/ClusterBuilder'
 
-const PLAYABLE = ['memory_match', 'whats_missing', 'bingo', 'scenario_cards']
+const PLAYABLE = ['memory_match', 'whats_missing', 'bingo', 'scenario_cards', 'cluster_builder']
 
 export default function Play() {
   const { slug } = useParams()
@@ -61,6 +62,14 @@ function GameStage({ game }: { game: Game }) {
     })
   }
 
+  function completeCluster(r: ClusterResult) {
+    setOutcome({
+      badge: 'Selesai', score: r.score,
+      stats: [['Waktu', fmtDuration(r.durationSeconds)], ['Benar', r.correct], ['Salah', r.incorrect], ['Akurasi', `${Math.round((r.correct / Math.max(1, r.correct + r.incorrect)) * 100)}%`]],
+    })
+    void persist(async () => { await api.completeSession(sessionId.current!) })
+  }
+
   function completeMissing(s: MissingSummary) {
     setOutcome({
       badge: 'Selesai', score: s.score,
@@ -99,7 +108,9 @@ function GameStage({ game }: { game: Game }) {
   return (
     <>
       <GameHeader game={game} />
-      {game.type === 'bingo' ? <Bingo gameId={game.id} /> : game.type === 'memory_match'
+      {game.type === 'bingo' ? <Bingo gameId={game.id} />
+        : game.type === 'cluster_builder' ? <ClusterBuilder key={round} onStart={() => startSession()} onComplete={completeCluster} onAbandon={() => abandon()} />
+        : game.type === 'memory_match'
         ? <MemoryStage key={round} game={game} onStart={startSession} onComplete={completeMemory} onAbandon={abandon} />
         : <MissingStage key={round} game={game} variant={game.type === 'scenario_cards' ? 'scenario' : 'missing'} onStart={startSession} onComplete={completeMissing} onAbandon={() => abandon()} sessionId={sessionId} />}
     </>
