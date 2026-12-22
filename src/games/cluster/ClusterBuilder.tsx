@@ -1,24 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/ui'
 
-/* ── Architecture data ─────────────────────────────────────────── */
+/* ── Architecture slots ────────────────────────────────────────── */
 
-interface Component {
+interface Slot {
   id: string
   label: string
   hint: string
   zone: 'control-plane' | 'node'
+  position: 'cp-top' | 'cp-mid-left' | 'cp-mid-right' | 'cp-bot-left' | 'cp-bot-right' | 'node-top-left' | 'node-top-right' | 'node-bot'
 }
 
-const COMPONENTS: Component[] = [
-  { id: 'api', label: 'kube-apiserver', hint: 'Front-end API untuk seluruh cluster', zone: 'control-plane' },
-  { id: 'etcd', label: 'etcd', hint: 'Key-value store untuk data cluster', zone: 'control-plane' },
-  { id: 'sched', label: 'kube-scheduler', hint: 'Memilih node untuk Pod baru', zone: 'control-plane' },
-  { id: 'cm', label: 'kube-controller-manager', hint: 'Menjalankan controller loops', zone: 'control-plane' },
-  { id: 'ccm', label: 'cloud-controller-manager', hint: 'Logika khusus cloud provider', zone: 'control-plane' },
-  { id: 'kubelet', label: 'kubelet', hint: 'Agen yang memastikan container berjalan', zone: 'node' },
-  { id: 'kproxy', label: 'kube-proxy', hint: 'Network proxy untuk Service', zone: 'node' },
-  { id: 'cri', label: 'Container Runtime', hint: 'Menjalankan container (containerd / CRI-O)', zone: 'node' },
+const SLOTS: Slot[] = [
+  { id: 'ccm', label: 'cloud-controller-manager', hint: 'Logika khusus cloud provider', zone: 'control-plane', position: 'cp-top' },
+  { id: 'etcd', label: 'etcd', hint: 'Key-value store untuk data cluster', zone: 'control-plane', position: 'cp-mid-left' },
+  { id: 'api', label: 'kube-api-server', hint: 'Front-end API untuk seluruh cluster', zone: 'control-plane', position: 'cp-mid-right' },
+  { id: 'sched', label: 'scheduler', hint: 'Memilih node untuk Pod baru', zone: 'control-plane', position: 'cp-bot-left' },
+  { id: 'cm', label: 'controller manager', hint: 'Menjalankan controller loops', zone: 'control-plane', position: 'cp-bot-right' },
+  { id: 'kubelet', label: 'kubelet', hint: 'Agen yang memastikan container berjalan', zone: 'node', position: 'node-top-left' },
+  { id: 'kproxy', label: 'kube-proxy', hint: 'Network proxy untuk Service', zone: 'node', position: 'node-top-right' },
+  { id: 'cri', label: 'Container Runtime (CRI)', hint: 'Menjalankan container (containerd / CRI-O)', zone: 'node', position: 'node-bot' },
 ]
 
 function shuffle<T>(arr: T[]): T[] {
@@ -27,15 +28,11 @@ function shuffle<T>(arr: T[]): T[] {
   return a
 }
 
-/* ── Scoring ───────────────────────────────────────────────────── */
-
 function calcScore(correct: number, total: number, seconds: number) {
   const accuracy = correct / total
   const timeBonus = Math.max(0, 1 - seconds / 180)
   return Math.round(accuracy * 800 + timeBonus * 200)
 }
-
-/* ── Types ─────────────────────────────────────────────────────── */
 
 export interface ClusterResult {
   durationSeconds: number
@@ -51,18 +48,15 @@ interface Props {
   onAbandon: () => void
 }
 
-/* ── Component ─────────────────────────────────────────────────── */
-
 type Phase = 'intro' | 'playing' | 'review'
 
 export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
   const [phase, setPhase] = useState<Phase>('intro')
-  const [pieces] = useState(() => shuffle(COMPONENTS))
-  const [placements, setPlacements] = useState<Record<string, 'control-plane' | 'node' | null>>(() =>
-    Object.fromEntries(COMPONENTS.map((c) => [c.id, null]))
+  const [pieces] = useState(() => shuffle(SLOTS))
+  const [placed, setPlaced] = useState<Record<string, string | null>>(() =>
+    Object.fromEntries(SLOTS.map((s) => [s.position, null]))
   )
-  const [dragging, setDragging] = useState<string | null>(null)
-  const [hoverZone, setHoverZone] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
   const [results, setResults] = useState<ClusterResult | null>(null)
   const startTime = useRef(0)
   const abandoned = useRef(false)
@@ -77,47 +71,40 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
     setPhase('playing')
   }, [onStart])
 
-  const unplaced = pieces.filter((c) => placements[c.id] === null)
+  const usedIds = new Set(Object.values(placed).filter(Boolean))
+  const unplaced = pieces.filter((p) => !usedIds.has(p.id))
+  const allFilled = Object.values(placed).every((v) => v !== null)
 
-  function handleDrop(zone: 'control-plane' | 'node') {
-    if (!dragging) return
-    setPlacements((prev) => ({ ...prev, [dragging]: zone }))
-    setDragging(null)
-    setHoverZone(null)
-  }
-
-  function undoPlace(id: string) {
-    setPlacements((prev) => ({ ...prev, [id]: null }))
+  function handleSlotClick(position: string) {
+    if (!selected) {
+      const existing = placed[position]
+      if (existing) {
+        setPlaced((prev) => ({ ...prev, [position]: null }))
+      }
+      return
+    }
+    setPlaced((prev) => ({ ...prev, [position]: selected }))
+    setSelected(null)
   }
 
   function submit() {
     const seconds = Math.round((Date.now() - startTime.current) / 1000)
     let correct = 0
     let incorrect = 0
-    const details = COMPONENTS.map((c) => {
-      const placed = placements[c.id]!
-      const ok = placed === c.zone
+    const details = SLOTS.map((slot) => {
+      const placedId = placed[slot.position]
+      const placedComp = SLOTS.find((s) => s.id === placedId)
+      const ok = placedId === slot.id
       if (ok) correct++; else incorrect++
-      return { component: c.label, placed, expected: c.zone, correct: ok }
+      return { component: slot.label, placed: placedComp?.label ?? '?', expected: slot.label, correct: ok }
     })
-    const score = calcScore(correct, COMPONENTS.length, seconds)
+    const score = calcScore(correct, SLOTS.length, seconds)
     const r: ClusterResult = { durationSeconds: seconds, correct, incorrect, score, placements: details }
     abandoned.current = true
     setResults(r)
     setPhase('review')
     onComplete(r)
   }
-
-  const allPlaced = unplaced.length === 0
-
-  /* ── Drag handlers (pointer events for touch + mouse) ──────── */
-
-  function onPieceDown(id: string) { setDragging(id) }
-
-  function onZoneEnter(zone: string) { if (dragging) setHoverZone(zone) }
-  function onZoneLeave() { setHoverZone(null) }
-
-  /* ── Render ─────────────────────────────────────────────────── */
 
   if (phase === 'intro') {
     return (
@@ -127,10 +114,11 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
         <div className="bg-canvas rounded-lg border border-line p-4 mb-6 text-sm space-y-2">
           <p className="font-medium">Cara bermain:</p>
           <ol className="list-decimal list-inside space-y-1 text-ink-soft">
-            <li>Drag komponen dari daftar ke zona yang benar: <strong>Control Plane</strong> atau <strong>Worker Node</strong>.</li>
+            <li>Pilih komponen dari daftar di bawah.</li>
+            <li>Klik slot kosong di diagram arsitektur untuk menempatkannya.</li>
             <li>Setiap komponen punya <em>hint</em> untuk membantu.</li>
+            <li>Klik komponen yang sudah ditempatkan untuk melepasnya.</li>
             <li>Setelah semua terpasang, klik <strong>Periksa</strong> untuk lihat hasilnya.</li>
-            <li>Skor dihitung dari ketepatan dan kecepatan (maks 1000 poin).</li>
           </ol>
         </div>
         <Button onClick={begin}>Mulai</Button>
@@ -144,14 +132,10 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
         <h2 className="text-xl font-semibold mb-4">Hasil Penempatan</h2>
         <div className="space-y-2">
           {results.placements.map((p) => (
-            <div key={p.component} className={`flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm ${p.correct ? 'bg-ok-50 text-ok-700' : 'bg-bad-50 text-bad-700'}`}>
+            <div key={p.expected} className={`flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm ${p.correct ? 'bg-ok-50 text-ok-700' : 'bg-bad-50 text-bad-700'}`}>
               <span className="font-medium w-5">{p.correct ? '✓' : '✗'}</span>
-              <span className="font-semibold flex-1">{p.component}</span>
-              {!p.correct && (
-                <span className="text-xs">
-                  Kamu: {p.placed === 'control-plane' ? 'Control Plane' : 'Node'} &rarr; Benar: {p.expected === 'control-plane' ? 'Control Plane' : 'Node'}
-                </span>
-              )}
+              <span className="font-semibold flex-1">{p.expected}</span>
+              {!p.correct && <span className="text-xs">Kamu taruh: {p.placed}</span>}
             </div>
           ))}
         </div>
@@ -159,58 +143,105 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
     )
   }
 
-  /* Playing phase */
+  const slotComp = (pos: string) => placed[pos] ? SLOTS.find((s) => s.id === placed[pos]) : null
+
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      {/* Architecture diagram */}
-      <div className="grid md:grid-cols-2 gap-4">
-        {/* Control Plane */}
-        <DropZone
-          title="Control Plane"
-          subtitle="Master / Head node"
-          color="brand"
-          placements={placements}
-          isOver={hoverZone === 'control-plane'}
-          onDrop={() => handleDrop('control-plane')}
-          onEnter={() => onZoneEnter('control-plane')}
-          onLeave={onZoneLeave}
-          onUndo={undoPlace}
-          showResult={false}
-        />
-        {/* Worker Node */}
-        <DropZone
-          title="Worker Node"
-          subtitle="Menjalankan workload"
-          color="grape"
-          placements={placements}
-          isOver={hoverZone === 'node'}
-          onDrop={() => handleDrop('node')}
-          onEnter={() => onZoneEnter('node')}
-          onLeave={onZoneLeave}
-          onUndo={undoPlace}
-          showResult={false}
-        />
+    <div className="max-w-5xl mx-auto space-y-6">
+      {/* ── Architecture Diagram ─────────────────────────────── */}
+      <div className="card p-4 sm:p-6 overflow-x-auto">
+        <div className="text-center font-bold text-sm text-ink-soft tracking-widest mb-4">CLUSTER</div>
+
+        <div className="flex flex-col lg:flex-row gap-4 items-start min-w-[700px]">
+          {/* ── Control Plane ───────────────────────────────── */}
+          <div className="border-2 border-blue-400 rounded-xl p-4 flex-shrink-0" style={{ width: 320 }}>
+            <div className="text-xs font-bold text-blue-500 tracking-wider mb-3">CONTROL PLANE</div>
+
+            {/* cloud-controller-manager (top) */}
+            <div className="mb-3">
+              <ArchSlot position="cp-top" selected={selected} onClick={handleSlotClick} slotComp={slotComp} expectedLabel="cloud-controller-manager" />
+            </div>
+
+            {/* Arrows down */}
+            <div className="flex justify-center mb-2">
+              <svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 2v14M6 12l4 4 4-4" stroke="#94a3b8" strokeWidth="1.5" fill="none" /></svg>
+            </div>
+
+            {/* etcd + kube-api-server (middle row) */}
+            <div className="flex gap-3 mb-3 items-center">
+              <div className="flex-1">
+                <ArchSlot position="cp-mid-left" selected={selected} onClick={handleSlotClick} slotComp={slotComp} expectedLabel="etcd" />
+              </div>
+              <svg width="24" height="12" viewBox="0 0 24 12"><path d="M2 6h20M18 2l4 4-4 4" stroke="#94a3b8" strokeWidth="1.5" fill="none" /><path d="M6 2L2 6l4 4" stroke="#94a3b8" strokeWidth="1.5" fill="none" /></svg>
+              <div className="flex-[1.4]">
+                <ArchSlot position="cp-mid-right" selected={selected} onClick={handleSlotClick} slotComp={slotComp} expectedLabel="kube-api-server" large />
+              </div>
+            </div>
+
+            {/* Arrows down */}
+            <div className="flex justify-center mb-2">
+              <svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 2v14M6 12l4 4 4-4" stroke="#94a3b8" strokeWidth="1.5" fill="none" /></svg>
+            </div>
+
+            {/* scheduler + controller manager (bottom row) */}
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <ArchSlot position="cp-bot-left" selected={selected} onClick={handleSlotClick} slotComp={slotComp} expectedLabel="scheduler" />
+                <div className="text-[10px] text-ink-mute text-center mt-1 italic">kube-scheduler</div>
+              </div>
+              <div className="flex-1">
+                <ArchSlot position="cp-bot-right" selected={selected} onClick={handleSlotClick} slotComp={slotComp} expectedLabel="controller manager" />
+                <div className="text-[10px] text-ink-mute text-center mt-1 italic">kube-controller-manager</div>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Arrow CP → Nodes ────────────────────────────── */}
+          <div className="hidden lg:flex flex-col items-center justify-center self-center gap-2">
+            <svg width="40" height="20" viewBox="0 0 40 20"><path d="M2 10h34M32 6l4 4-4 4" stroke="#94a3b8" strokeWidth="1.5" fill="none" strokeDasharray="4 3" /></svg>
+          </div>
+
+          {/* ── Worker Nodes ────────────────────────────────── */}
+          <div className="flex flex-col gap-4 flex-1">
+            {/* Cloud Provider API */}
+            <div className="self-end flex items-center gap-2 px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-medium">
+              <svg width="22" height="16" viewBox="0 0 22 16"><path d="M17 14H5a4 4 0 01-.7-7.9A5.5 5.5 0 0115.9 5 3.5 3.5 0 0118 11.5h-.5A1.5 1.5 0 0017 14z" fill="#bae6fd" stroke="#38bdf8" strokeWidth="1.2" /></svg>
+              CLOUD PROVIDER API
+            </div>
+
+            {/* Node 1 */}
+            <NodeBox nodeNum={1} selected={selected} onClick={handleSlotClick} slotComp={slotComp} />
+
+            {/* Node 2 (static / display only) */}
+            <div className="border-2 border-gray-300 rounded-xl p-4 opacity-50">
+              <div className="text-xs font-bold text-gray-400 tracking-wider mb-3">NODE 2</div>
+              <div className="flex gap-3 mb-3">
+                <div className="flex-1 h-10 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center text-[11px] text-gray-400">kubelet</div>
+                <div className="flex-1 h-10 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center text-[11px] text-gray-400">kube-proxy</div>
+              </div>
+              <div className="flex gap-2">
+                <div className="w-10 h-10 rounded-lg bg-blue-100 border border-blue-200 flex items-center justify-center text-[10px] text-blue-400">pod</div>
+              </div>
+              <div className="text-[10px] text-gray-400 mt-2 text-right italic">CRI</div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Connection hint */}
-      <div className="text-center text-xs text-ink-mute">
-        kubelet &amp; kube-proxy berkomunikasi dengan kube-apiserver di Control Plane
-      </div>
-
-      {/* Draggable pieces */}
+      {/* ── Draggable pieces ─────────────────────────────────── */}
       {unplaced.length > 0 && (
         <div className="card p-4">
-          <p className="text-sm font-medium text-ink-soft mb-3">Komponen ({unplaced.length} tersisa) &mdash; tap lalu tap zona tujuan:</p>
+          <p className="text-sm font-medium text-ink-soft mb-3">
+            Komponen ({unplaced.length} tersisa) &mdash; pilih lalu klik slot di diagram:
+          </p>
           <div className="flex flex-wrap gap-2">
             {unplaced.map((c) => (
               <button
                 key={c.id}
-                onPointerDown={() => onPieceDown(c.id)}
-                onClick={() => onPieceDown(c.id)}
-                className={`group relative px-3 py-2 rounded-lg border-2 text-sm font-medium cursor-grab active:cursor-grabbing transition-all select-none
-                  ${dragging === c.id ? 'border-brand-500 bg-brand-50 scale-105 shadow-pop' : 'border-line-strong bg-white hover:border-ink-mute'}`}
+                onClick={() => setSelected(selected === c.id ? null : c.id)}
+                className={`px-3 py-2 rounded-lg border-2 text-sm font-medium transition-all select-none text-left
+                  ${selected === c.id ? 'border-blue-500 bg-blue-50 scale-105 shadow-pop ring-2 ring-blue-300' : 'border-line-strong bg-white hover:border-ink-mute'}`}
               >
-                <div>{c.label}</div>
+                <div className="font-semibold">{c.label}</div>
                 <div className="text-[11px] text-ink-mute font-normal">{c.hint}</div>
               </button>
             ))}
@@ -218,8 +249,7 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
         </div>
       )}
 
-      {/* Submit */}
-      {allPlaced && (
+      {allFilled && (
         <div className="text-center">
           <Button onClick={submit}>Periksa Jawaban</Button>
         </div>
@@ -228,56 +258,62 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
   )
 }
 
-/* ── Drop zone ─────────────────────────────────────────────────── */
+/* ── Architecture slot (drop target) ───────────────────────────── */
 
-function DropZone({ title, subtitle, color, placements, isOver, onDrop, onEnter, onLeave, onUndo, showResult }: {
-  title: string; subtitle: string; color: 'brand' | 'grape'
-  placements: Record<string, string | null>
-  isOver: boolean; onDrop: () => void; onEnter: () => void; onLeave: () => void
-  onUndo: (id: string) => void; showResult: boolean
+function ArchSlot({ position, selected, onClick, slotComp, expectedLabel, large }: {
+  position: string; selected: string | null
+  onClick: (pos: string) => void; slotComp: (pos: string) => Slot | null | undefined
+  expectedLabel: string; large?: boolean
 }) {
-  const allPlaced = COMPONENTS.filter((c) => placements[c.id] === (color === 'brand' ? 'control-plane' : 'node'))
-
-  const borderColor = color === 'brand' ? 'border-brand-500' : 'border-grape-500'
-  const bgColor = color === 'brand' ? 'bg-brand-50' : 'bg-grape-50'
-  const headerBg = color === 'brand' ? 'bg-brand-500' : 'bg-grape-500'
+  const comp = slotComp(position)
+  const isEmpty = !comp
+  const isTarget = !!selected && isEmpty
 
   return (
-    <div
-      className={`rounded-xl border-2 transition-all min-h-[200px] ${isOver ? `${borderColor} ${bgColor} scale-[1.02]` : 'border-line bg-white'}`}
-      onClick={onDrop}
-      onPointerEnter={onEnter}
-      onPointerLeave={onLeave}
+    <button
+      onClick={() => onClick(position)}
+      className={`w-full rounded-lg border-2 text-xs font-semibold text-center transition-all
+        ${large ? 'h-14 px-2' : 'h-11 px-2'}
+        ${comp
+          ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700 cursor-pointer'
+          : isTarget
+            ? 'bg-blue-50 border-blue-400 text-blue-500 border-dashed animate-pulse'
+            : 'bg-gray-50 border-gray-300 text-gray-400 border-dashed'}`}
     >
-      <div className={`${headerBg} text-white px-4 py-2 rounded-t-[10px]`}>
-        <div className="font-semibold text-sm">{title}</div>
-        <div className="text-[11px] opacity-75">{subtitle}</div>
+      {comp ? comp.label : `? ${expectedLabel}`}
+    </button>
+  )
+}
+
+/* ── Worker Node box ───────────────────────────────────────────── */
+
+function NodeBox({ nodeNum, selected, onClick, slotComp }: {
+  nodeNum: number; selected: string | null
+  onClick: (pos: string) => void; slotComp: (pos: string) => Slot | null | undefined
+}) {
+  return (
+    <div className="border-2 border-blue-400 rounded-xl p-4">
+      <div className="text-xs font-bold text-blue-500 tracking-wider mb-3">NODE {nodeNum}</div>
+
+      {/* kubelet + kube-proxy */}
+      <div className="flex gap-3 mb-3">
+        <div className="flex-1">
+          <ArchSlot position="node-top-left" selected={selected} onClick={onClick} slotComp={slotComp} expectedLabel="kubelet" />
+        </div>
+        <div className="flex-1">
+          <ArchSlot position="node-top-right" selected={selected} onClick={onClick} slotComp={slotComp} expectedLabel="kube-proxy" />
+        </div>
       </div>
-      <div className="p-3 space-y-2 min-h-[120px]">
-        {allPlaced.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-ink-mute text-sm py-8">
-            {isOver ? 'Lepaskan di sini' : 'Taruh komponen di sini'}
-          </div>
-        ) : (
-          allPlaced.map((c) => {
-            const comp = COMPONENTS.find((x) => x.id === c.id)!
-            const isCorrect = comp.zone === (color === 'brand' ? 'control-plane' : 'node')
-            return (
-              <div
-                key={c.id}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm border transition-colors
-                  ${showResult
-                    ? isCorrect ? 'bg-ok-50 border-ok-500 text-ok-700' : 'bg-bad-50 border-bad-500 text-bad-700'
-                    : 'bg-canvas border-line hover:border-ink-mute cursor-pointer'}`}
-                onClick={(e) => { e.stopPropagation(); if (!showResult) onUndo(c.id) }}
-              >
-                <span className="font-medium flex-1">{comp.label}</span>
-                {!showResult && <span className="text-[11px] text-ink-mute">&times; hapus</span>}
-              </div>
-            )
-          })
-        )}
+
+      {/* Pods (decorative) */}
+      <div className="flex gap-2 mb-2">
+        <div className="w-11 h-11 rounded-lg bg-blue-600 flex items-center justify-center text-[10px] text-white font-semibold">pod</div>
+        <div className="w-11 h-11 rounded-lg bg-blue-600 flex items-center justify-center text-[10px] text-white font-semibold">pod</div>
+        <div className="w-11 h-11 rounded-lg bg-blue-600 flex items-center justify-center text-[10px] text-white font-semibold">pod</div>
       </div>
+
+      {/* CRI slot */}
+      <ArchSlot position="node-bot" selected={selected} onClick={onClick} slotComp={slotComp} expectedLabel="Container Runtime (CRI)" />
     </div>
   )
 }
