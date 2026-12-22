@@ -82,16 +82,20 @@ interface Props {
 
 type Phase = 'intro' | 'playing' | 'checking' | 'correct' | 'done'
 
+function makeOrder(challenge: YamlChallenge) {
+  return shuffle(Array.from({ length: challenge.blocks.length }, (_, i) => i))
+}
+
 /* ── Component ─────────────────────────────────────────────────── */
 
 export function YamlBuilder({ onStart, onComplete, onAbandon }: Props) {
   const [phase, setPhase] = useState<Phase>('intro')
   const [roundIdx, setRoundIdx] = useState(0)
-  const [order, setOrder] = useState<number[]>([])
-  const [results, setResults] = useState<boolean[]>([])
-  const [attempts, setAttempts] = useState(0)
+  const [order, setOrder] = useState<number[]>(() => makeOrder(CHALLENGES[0]))
+  const [blockResults, setBlockResults] = useState<boolean[]>([])
+  const [roundAttempts, setRoundAttempts] = useState(0)
   const [totalAttempts, setTotalAttempts] = useState(0)
-  const [roundResults, setRoundResults] = useState<{ title: string; attempts: number; correct: boolean }[]>([])
+  const [roundLog, setRoundLog] = useState<{ title: string; attempts: number; correct: boolean }[]>([])
   const startTime = useRef(0)
   const abandoned = useRef(false)
 
@@ -101,19 +105,14 @@ export function YamlBuilder({ onStart, onComplete, onAbandon }: Props) {
     return () => { if (!abandoned.current && phase !== 'intro' && phase !== 'done') { abandoned.current = true; onAbandon() } }
   }, [phase, onAbandon])
 
-  const initRound = useCallback(() => {
-    const indices = Array.from({ length: challenge.blocks.length }, (_, i) => i)
-    setOrder(shuffle(indices))
-    setResults([])
-    setAttempts(0)
-    setPhase('playing')
-  }, [challenge])
-
   const begin = useCallback(async () => {
     await onStart()
     startTime.current = Date.now()
-    initRound()
-  }, [onStart, initRound])
+    setOrder(makeOrder(CHALLENGES[0]))
+    setBlockResults([])
+    setRoundAttempts(0)
+    setPhase('playing')
+  }, [onStart])
 
   function moveUp(pos: number) {
     if (pos === 0 || phase !== 'playing') return
@@ -126,49 +125,41 @@ export function YamlBuilder({ onStart, onComplete, onAbandon }: Props) {
   }
 
   function check() {
-    const correct = order.map((_, i) => i)
-    const res = order.map((val, i) => val === correct[i])
-    setResults(res)
-    setAttempts((a) => a + 1)
+    const res = order.map((val, i) => val === i)
+    setBlockResults(res)
+    setRoundAttempts((a) => a + 1)
     setTotalAttempts((t) => t + 1)
-
-    if (res.every(Boolean)) {
-      setPhase('correct')
-    } else {
-      setPhase('checking')
-    }
+    setPhase(res.every(Boolean) ? 'correct' : 'checking')
   }
 
   function fixAgain() {
-    setResults([])
+    setBlockResults([])
     setPhase('playing')
   }
 
   function nextRound() {
-    setRoundResults((prev) => [...prev, { title: challenge.title, attempts, correct: true }])
+    const updatedLog = [...roundLog, { title: challenge.title, attempts: roundAttempts, correct: true }]
+    setRoundLog(updatedLog)
 
     if (roundIdx + 1 >= CHALLENGES.length) {
       const seconds = Math.round((Date.now() - startTime.current) / 1000)
-      const allRounds = [...roundResults, { title: challenge.title, attempts, correct: true }]
-      const correctCount = allRounds.length
       const timeBonus = Math.max(0, 1 - seconds / 300)
       const attemptPenalty = Math.max(0, 1 - (totalAttempts - CHALLENGES.length) * 0.05)
-      const score = Math.round(correctCount / CHALLENGES.length * 600 + timeBonus * 200 + attemptPenalty * 200)
-      const r: YamlResult = { durationSeconds: seconds, correct: correctCount, incorrect: 0, score, rounds: allRounds }
+      const score = Math.round(600 + timeBonus * 200 + attemptPenalty * 200)
+      const r: YamlResult = { durationSeconds: seconds, correct: CHALLENGES.length, incorrect: 0, score, rounds: updatedLog }
       abandoned.current = true
       setPhase('done')
       onComplete(r)
       return
     }
 
-    setRoundIdx((i) => i + 1)
+    const nextIdx = roundIdx + 1
+    setRoundIdx(nextIdx)
+    setOrder(makeOrder(CHALLENGES[nextIdx]))
+    setBlockResults([])
+    setRoundAttempts(0)
+    setPhase('playing')
   }
-
-  useEffect(() => {
-    if (roundIdx > 0 && phase !== 'done' && phase !== 'intro') {
-      initRound()
-    }
-  }, [roundIdx, initRound, phase])
 
   if (phase === 'intro') {
     return (
@@ -230,14 +221,14 @@ export function YamlBuilder({ onStart, onComplete, onAbandon }: Props) {
         <div className="text-xs text-ink-mute font-medium mb-2">Urutkan blok YAML:</div>
         {order.map((blockIdx, pos) => {
           const block = challenge.blocks[blockIdx]
-          const result = results[pos]
+          const result = blockResults[pos]
           const isCorrect = result === true
           const isWrong = result === false
           const showResult = phase === 'checking' || phase === 'correct'
 
           return (
             <div
-              key={blockIdx}
+              key={`${roundIdx}-${blockIdx}`}
               className={`flex items-stretch gap-2 rounded-lg border-2 transition-all
                 ${showResult && isCorrect ? 'border-ok-500 bg-ok-50' : ''}
                 ${showResult && isWrong ? 'border-bad-500 bg-bad-50' : ''}
