@@ -158,7 +158,7 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
 
             {/* cloud-controller-manager (top) */}
             <div className="mb-3">
-              <ArchSlot position="cp-top" selected={selected} onClick={handleSlotClick} slotComp={slotComp} expectedLabel="cloud-controller-manager" />
+              <ArchSlot position="cp-top" selected={selected} onClick={handleSlotClick} slotComp={slotComp} />
             </div>
 
             {/* Arrows down */}
@@ -169,11 +169,11 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
             {/* etcd + kube-api-server (middle row) */}
             <div className="flex gap-3 mb-3 items-center">
               <div className="flex-1">
-                <ArchSlot position="cp-mid-left" selected={selected} onClick={handleSlotClick} slotComp={slotComp} expectedLabel="etcd" />
+                <ArchSlot position="cp-mid-left" selected={selected} onClick={handleSlotClick} slotComp={slotComp} />
               </div>
               <svg width="24" height="12" viewBox="0 0 24 12"><path d="M2 6h20M18 2l4 4-4 4" stroke="#94a3b8" strokeWidth="1.5" fill="none" /><path d="M6 2L2 6l4 4" stroke="#94a3b8" strokeWidth="1.5" fill="none" /></svg>
               <div className="flex-[1.4]">
-                <ArchSlot position="cp-mid-right" selected={selected} onClick={handleSlotClick} slotComp={slotComp} expectedLabel="kube-api-server" large />
+                <ArchSlot position="cp-mid-right" selected={selected} onClick={handleSlotClick} slotComp={slotComp} large />
               </div>
             </div>
 
@@ -185,12 +185,10 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
             {/* scheduler + controller manager (bottom row) */}
             <div className="flex gap-3">
               <div className="flex-1">
-                <ArchSlot position="cp-bot-left" selected={selected} onClick={handleSlotClick} slotComp={slotComp} expectedLabel="scheduler" />
-                <div className="text-[10px] text-ink-mute text-center mt-1 italic">kube-scheduler</div>
+                <ArchSlot position="cp-bot-left" selected={selected} onClick={handleSlotClick} slotComp={slotComp} />
               </div>
               <div className="flex-1">
-                <ArchSlot position="cp-bot-right" selected={selected} onClick={handleSlotClick} slotComp={slotComp} expectedLabel="controller manager" />
-                <div className="text-[10px] text-ink-mute text-center mt-1 italic">kube-controller-manager</div>
+                <ArchSlot position="cp-bot-right" selected={selected} onClick={handleSlotClick} slotComp={slotComp} />
               </div>
             </div>
           </div>
@@ -211,17 +209,17 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
             {/* Node 1 */}
             <NodeBox nodeNum={1} selected={selected} onClick={handleSlotClick} slotComp={slotComp} />
 
-            {/* Node 2 (static / display only) */}
-            <div className="border-2 border-gray-300 rounded-xl p-4 opacity-50">
+            {/* Node 2 (decorative) */}
+            <div className="border-2 border-gray-300 rounded-xl p-4 opacity-40">
               <div className="text-xs font-bold text-gray-400 tracking-wider mb-3">NODE 2</div>
               <div className="flex gap-3 mb-3">
-                <div className="flex-1 h-10 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center text-[11px] text-gray-400">kubelet</div>
-                <div className="flex-1 h-10 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center text-[11px] text-gray-400">kube-proxy</div>
+                <div className="flex-1 h-10 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center text-[11px] text-gray-400">?</div>
+                <div className="flex-1 h-10 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center text-[11px] text-gray-400">?</div>
               </div>
               <div className="flex gap-2">
                 <div className="w-10 h-10 rounded-lg bg-blue-100 border border-blue-200 flex items-center justify-center text-[10px] text-blue-400">pod</div>
               </div>
-              <div className="text-[10px] text-gray-400 mt-2 text-right italic">CRI</div>
+              <div className="text-[10px] text-gray-400 mt-2 text-right italic">?</div>
             </div>
           </div>
         </div>
@@ -260,10 +258,10 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
 
 /* ── Architecture slot (drop target) ───────────────────────────── */
 
-function ArchSlot({ position, selected, onClick, slotComp, expectedLabel, large }: {
+function ArchSlot({ position, selected, onClick, slotComp, large }: {
   position: string; selected: string | null
   onClick: (pos: string) => void; slotComp: (pos: string) => Slot | null | undefined
-  expectedLabel: string; large?: boolean
+  large?: boolean
 }) {
   const comp = slotComp(position)
   const isEmpty = !comp
@@ -280,7 +278,7 @@ function ArchSlot({ position, selected, onClick, slotComp, expectedLabel, large 
             ? 'bg-blue-50 border-blue-400 text-blue-500 border-dashed animate-pulse'
             : 'bg-gray-50 border-gray-300 text-gray-400 border-dashed'}`}
     >
-      {comp ? comp.label : `? ${expectedLabel}`}
+      {comp ? comp.label : '?'}
     </button>
   )
 }
@@ -298,10 +296,10 @@ function NodeBox({ nodeNum, selected, onClick, slotComp }: {
       {/* kubelet + kube-proxy */}
       <div className="flex gap-3 mb-3">
         <div className="flex-1">
-          <ArchSlot position="node-top-left" selected={selected} onClick={onClick} slotComp={slotComp} expectedLabel="kubelet" />
+          <ArchSlot position="node-top-left" selected={selected} onClick={onClick} slotComp={slotComp} />
         </div>
         <div className="flex-1">
-          <ArchSlot position="node-top-right" selected={selected} onClick={onClick} slotComp={slotComp} expectedLabel="kube-proxy" />
+          <ArchSlot position="node-top-right" selected={selected} onClick={onClick} slotComp={slotComp} />
         </div>
       </div>
 
@@ -313,7 +311,7 @@ function NodeBox({ nodeNum, selected, onClick, slotComp }: {
       </div>
 
       {/* CRI slot */}
-      <ArchSlot position="node-bot" selected={selected} onClick={onClick} slotComp={slotComp} expectedLabel="Container Runtime (CRI)" />
+      <ArchSlot position="node-bot" selected={selected} onClick={onClick} slotComp={slotComp} />
     </div>
   )
 }
