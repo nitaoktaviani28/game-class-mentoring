@@ -117,6 +117,24 @@ function Cluster() {
   )
 }
 
+function Yaml() {
+  const lines = ['apiVersion: v1', 'kind: Service', 'metadata:', '  name: web']
+  return (
+    <>
+      <rect x="30" y="14" width="180" height="112" rx="8" fill="#1e293b" />
+      {lines.map((l, i) => (
+        <g key={i}>
+          <text x="42" y={38 + i * 22} fontSize="7" fill="#64748b" fontFamily="monospace">{i + 1}</text>
+          <text x="58" y={38 + i * 22} fontSize="8" fill={l.startsWith(' ') ? '#93c5fd' : l.includes(':') && !l.startsWith(' ') ? '#fbbf24' : '#e2e8f0'} fontFamily="monospace">{l}</text>
+        </g>
+      ))}
+      <g transform="translate(178,30)">
+        <rect width="24" height="12" rx="3" fill={BRAND} /><text x="12" y="9" textAnchor="middle" fontSize="6" fill="#fff" fontWeight="700">↕</text>
+      </g>
+    </>
+  )
+}
+
 const ART: Record<GameType, { bg: string; el: () => React.ReactElement }> = {
   memory_match: { bg: '#EEFBF4', el: Memory },
   whats_missing: { bg: '#F4F0FB', el: Missing },
@@ -124,6 +142,7 @@ const ART: Record<GameType, { bg: string; el: () => React.ReactElement }> = {
   bingo: { bg: '#EEF7F1', el: Bingo },
   scenario_cards: { bg: '#F1F0EC', el: Scenario },
   cluster_builder: { bg: '#EEF4FF', el: Cluster },
+  yaml_builder: { bg: '#1e293b', el: Yaml },
 }
 
 export function GameArt({ type, className = '' }: { type: GameType; className?: string }) {

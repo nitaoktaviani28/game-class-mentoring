@@ -129,12 +129,12 @@ app.get('/api/games/:slug', auth, wrap(async (req, res) => {
 }))
 
 function validGame(b) {
-  const types = ['memory_match', 'whats_missing', 'odd_one_out', 'bingo', 'scenario_cards', 'cluster_builder']
+  const types = ['memory_match', 'whats_missing', 'odd_one_out', 'bingo', 'scenario_cards', 'cluster_builder', 'yaml_builder']
   if (String(b.title ?? '').trim().length < 3) return 'Judul minimal 3 karakter'
   if (!types.includes(b.type)) return 'Tipe game tidak valid'
   if (!['Beginner', 'Intermediate', 'Advanced'].includes(b.difficulty)) return 'Tingkat kesulitan tidak valid'
   if (!['available', 'coming_soon'].includes(b.status)) return 'Status tidak valid'
-  if (b.status === 'available' && !['memory_match', 'whats_missing', 'bingo', 'scenario_cards', 'cluster_builder'].includes(b.type)) return 'Tipe game ini belum bisa dimainkan'
+  if (b.status === 'available' && !['memory_match', 'whats_missing', 'bingo', 'scenario_cards', 'cluster_builder', 'yaml_builder'].includes(b.type)) return 'Tipe game ini belum bisa dimainkan'
   if (b.type === 'memory_match' && (b.config?.levels?.sesi1?.pairs?.length ?? 0) < 4) return 'Kartu Pasangan butuh minimal 4 pasangan'
   return null
 }

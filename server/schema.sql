@@ -21,7 +21,7 @@ CREATE TABLE games (
   slug VARCHAR(160) NOT NULL UNIQUE,
   title VARCHAR(160) NOT NULL,
   description TEXT NOT NULL,
-  type ENUM('memory_match','whats_missing','odd_one_out','bingo','scenario_cards','cluster_builder') NOT NULL,
+  type ENUM('memory_match','whats_missing','odd_one_out','bingo','scenario_cards','cluster_builder','yaml_builder') NOT NULL,
   difficulty ENUM('Beginner','Intermediate','Advanced') NOT NULL DEFAULT 'Beginner',
   duration_min INT NOT NULL DEFAULT 5,
   status ENUM('available','coming_soon') NOT NULL DEFAULT 'coming_soon',

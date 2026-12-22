@@ -1,5 +1,5 @@
 export type Role = 'participant' | 'admin'
-export type GameType = 'memory_match' | 'whats_missing' | 'odd_one_out' | 'bingo' | 'scenario_cards' | 'cluster_builder'
+export type GameType = 'memory_match' | 'whats_missing' | 'odd_one_out' | 'bingo' | 'scenario_cards' | 'cluster_builder' | 'yaml_builder'
 export type GameStatus = 'available' | 'coming_soon'
 export type GameLevel = 'Beginner' | 'Intermediate' | 'Advanced'
 export type SessionStatus = 'in_progress' | 'completed' | 'abandoned'

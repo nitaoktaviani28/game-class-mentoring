@@ -11,8 +11,9 @@ import { MemoryMatch } from '../games/memory/MemoryMatch'
 import { Bingo } from '../games/bingo/Bingo'
 import { WhatsMissing, type MissingSummary } from '../games/missing/WhatsMissing'
 import { ClusterBuilder, type ClusterResult } from '../games/cluster/ClusterBuilder'
+import { YamlBuilder, type YamlResult } from '../games/yaml/YamlBuilder'
 
-const PLAYABLE = ['memory_match', 'whats_missing', 'bingo', 'scenario_cards', 'cluster_builder']
+const PLAYABLE = ['memory_match', 'whats_missing', 'bingo', 'scenario_cards', 'cluster_builder', 'yaml_builder']
 
 export default function Play() {
   const { slug } = useParams()
@@ -62,6 +63,14 @@ function GameStage({ game }: { game: Game }) {
     })
   }
 
+  function completeYaml(r: YamlResult) {
+    setOutcome({
+      badge: 'Selesai', score: r.score,
+      stats: [['Waktu', fmtDuration(r.durationSeconds)], ['Ronde', r.correct], ['Salah', r.incorrect], ['Ronde', `${r.rounds.length}`]],
+    })
+    void persist(async () => { await api.completeSession(sessionId.current!) })
+  }
+
   function completeCluster(r: ClusterResult) {
     setOutcome({
       badge: 'Selesai', score: r.score,
@@ -109,6 +118,7 @@ function GameStage({ game }: { game: Game }) {
     <>
       <GameHeader game={game} />
       {game.type === 'bingo' ? <Bingo gameId={game.id} />
+        : game.type === 'yaml_builder' ? <YamlBuilder key={round} onStart={() => startSession()} onComplete={completeYaml} onAbandon={() => abandon()} />
         : game.type === 'cluster_builder' ? <ClusterBuilder key={round} onStart={() => startSession()} onComplete={completeCluster} onAbandon={() => abandon()} />
         : game.type === 'memory_match'
         ? <MemoryStage key={round} game={game} onStart={startSession} onComplete={completeMemory} onAbandon={abandon} />
