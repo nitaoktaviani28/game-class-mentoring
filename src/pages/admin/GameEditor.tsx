@@ -7,11 +7,11 @@ import type { Game, GameLevel, GameStatus, GameType, MemoryDifficulty, MemoryPai
 import { useAsync } from '../../lib/useAsync'
 
 const TYPES: [GameType, string][] = [
-  ['memory_match', 'Kartu Pasangan'], ['whats_missing', 'Apa yang Hilang?'], ['odd_one_out', 'Cari yang Beda'], ['bingo', 'Bingo'], ['scenario_cards', 'Kartu Skenario'],
+  ['memory_match', 'Kartu Pasangan'], ['whats_missing', 'Apa yang Hilang?'], ['odd_one_out', 'Cari yang Beda'], ['bingo', 'Bingo'], ['scenario_cards', 'Kartu Skenario'], ['cluster_builder', 'Cluster Builder'],
 ]
 type Pools = Record<MemoryDifficulty, MemoryPair[]>
 const readPools = (c: Game['config']): Pools => ({ sesi1: c.levels?.sesi1?.pairs ?? [], sesi2: c.levels?.sesi2?.pairs ?? [] })
-const PLAYABLE: GameType[] = ['memory_match', 'whats_missing', 'bingo', 'scenario_cards']
+const PLAYABLE: GameType[] = ['memory_match', 'whats_missing', 'bingo', 'scenario_cards', 'cluster_builder']
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 export default function GameEditor() {
@@ -109,7 +109,7 @@ export default function GameEditor() {
             </div>
           </div>
         ))}
-        {!isMemory && <p className="text-sm text-ink-soft card p-4">{f.type === 'whats_missing' || f.type === 'bingo' || f.type === 'scenario_cards' ? 'Konten game ini berasal dari data bawaan. Editor konten di dalam aplikasi belum tersedia.' : 'Editor konten untuk tipe game ini akan ditambahkan bersama game-nya. Kamu tetap bisa membuat game dan membiarkannya berstatus Segera hadir.'}</p>}
+        {!isMemory && <p className="text-sm text-ink-soft card p-4">{f.type === 'cluster_builder' ? 'Konten Cluster Builder sudah built-in (arsitektur Kubernetes). Langsung set Tersedia untuk mengaktifkan.' : f.type === 'whats_missing' || f.type === 'bingo' || f.type === 'scenario_cards' ? 'Konten game ini berasal dari data bawaan. Editor konten di dalam aplikasi belum tersedia.' : 'Editor konten untuk tipe game ini akan ditambahkan bersama game-nya. Kamu tetap bisa membuat game dan membiarkannya berstatus Segera hadir.'}</p>}
 
         {errs.length > 0 && <ul className="text-sm text-bad-700 space-y-1" role="alert">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}
         <div className="flex gap-2"><Button type="submit" loading={saving}>{isNew ? 'Buat game' : 'Simpan perubahan'}</Button><Button type="button" variant="ghost" onClick={() => nav('/admin/games')}>Batal</Button></div>
