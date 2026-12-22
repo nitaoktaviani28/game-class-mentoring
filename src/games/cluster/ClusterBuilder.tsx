@@ -28,10 +28,11 @@ function shuffle<T>(arr: T[]): T[] {
   return a
 }
 
-function calcScore(correct: number, total: number, seconds: number) {
+function calcScore(correct: number, total: number, seconds: number, attempts: number) {
   const accuracy = correct / total
   const timeBonus = Math.max(0, 1 - seconds / 180)
-  return Math.round(accuracy * 800 + timeBonus * 200)
+  const attemptPenalty = Math.max(0, 1 - (attempts - 1) * 0.15)
+  return Math.round(accuracy * 600 + timeBonus * 200 + attemptPenalty * 200)
 }
 
 export interface ClusterResult {
@@ -48,7 +49,8 @@ interface Props {
   onAbandon: () => void
 }
 
-type Phase = 'intro' | 'playing' | 'review'
+type Phase = 'intro' | 'placing' | 'checking' | 'done'
+type SlotResult = Record<string, boolean>
 
 export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
   const [phase, setPhase] = useState<Phase>('intro')
@@ -57,18 +59,19 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
     Object.fromEntries(SLOTS.map((s) => [s.position, null]))
   )
   const [selected, setSelected] = useState<string | null>(null)
-  const [results, setResults] = useState<ClusterResult | null>(null)
+  const [slotResults, setSlotResults] = useState<SlotResult>({})
+  const [attempts, setAttempts] = useState(0)
   const startTime = useRef(0)
   const abandoned = useRef(false)
 
   useEffect(() => {
-    return () => { if (!abandoned.current && phase === 'playing') { abandoned.current = true; onAbandon() } }
+    return () => { if (!abandoned.current && (phase === 'placing' || phase === 'checking')) { abandoned.current = true; onAbandon() } }
   }, [phase, onAbandon])
 
   const begin = useCallback(async () => {
     await onStart()
     startTime.current = Date.now()
-    setPhase('playing')
+    setPhase('placing')
   }, [onStart])
 
   const usedIds = new Set(Object.values(placed).filter(Boolean))
@@ -76,6 +79,14 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
   const allFilled = Object.values(placed).every((v) => v !== null)
 
   function handleSlotClick(position: string) {
+    if (phase === 'checking') {
+      if (!slotResults[position]) {
+        setPlaced((prev) => ({ ...prev, [position]: null }))
+        setSlotResults((prev) => { const n = { ...prev }; delete n[position]; return n })
+        setPhase('placing')
+      }
+      return
+    }
     if (!selected) {
       const existing = placed[position]
       if (existing) {
@@ -87,23 +98,45 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
     setSelected(null)
   }
 
-  function submit() {
-    const seconds = Math.round((Date.now() - startTime.current) / 1000)
-    let correct = 0
-    let incorrect = 0
-    const details = SLOTS.map((slot) => {
-      const placedId = placed[slot.position]
-      const placedComp = SLOTS.find((s) => s.id === placedId)
-      const ok = placedId === slot.id
-      if (ok) correct++; else incorrect++
-      return { component: slot.label, placed: placedComp?.label ?? '?', expected: slot.label, correct: ok }
+  function check() {
+    const results: SlotResult = {}
+    let allCorrect = true
+    SLOTS.forEach((slot) => {
+      const ok = placed[slot.position] === slot.id
+      results[slot.position] = ok
+      if (!ok) allCorrect = false
     })
-    const score = calcScore(correct, SLOTS.length, seconds)
-    const r: ClusterResult = { durationSeconds: seconds, correct, incorrect, score, placements: details }
-    abandoned.current = true
-    setResults(r)
-    setPhase('review')
-    onComplete(r)
+    setSlotResults(results)
+    setAttempts((a) => a + 1)
+
+    if (allCorrect) {
+      const seconds = Math.round((Date.now() - startTime.current) / 1000)
+      const newAttempts = attempts + 1
+      const score = calcScore(SLOTS.length, SLOTS.length, seconds, newAttempts)
+      const details = SLOTS.map((slot) => {
+        const placedComp = SLOTS.find((s) => s.id === placed[slot.position])
+        return { component: slot.label, placed: placedComp?.label ?? '?', expected: slot.label, correct: true }
+      })
+      const r: ClusterResult = { durationSeconds: seconds, correct: SLOTS.length, incorrect: 0, score, placements: details }
+      abandoned.current = true
+      setPhase('done')
+      onComplete(r)
+    } else {
+      setPhase('checking')
+    }
+  }
+
+  function fixAgain() {
+    const wrongPositions = Object.entries(slotResults).filter(([, ok]) => !ok).map(([pos]) => pos)
+    wrongPositions.forEach((pos) => {
+      setPlaced((prev) => ({ ...prev, [pos]: null }))
+    })
+    setSlotResults((prev) => {
+      const n = { ...prev }
+      wrongPositions.forEach((pos) => delete n[pos])
+      return n
+    })
+    setPhase('placing')
   }
 
   if (phase === 'intro') {
@@ -118,7 +151,8 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
             <li>Klik slot kosong di diagram arsitektur untuk menempatkannya.</li>
             <li>Setiap komponen punya <em>hint</em> untuk membantu.</li>
             <li>Klik komponen yang sudah ditempatkan untuk melepasnya.</li>
-            <li>Setelah semua terpasang, klik <strong>Periksa</strong> untuk lihat hasilnya.</li>
+            <li>Klik <strong>Periksa</strong> — yang benar jadi <span className="text-ok-700 font-semibold">hijau</span>, salah jadi <span className="text-bad-700 font-semibold">merah</span>.</li>
+            <li>Perbaiki yang salah, lalu periksa lagi sampai semua benar!</li>
           </ol>
         </div>
         <Button onClick={begin}>Mulai</Button>
@@ -126,27 +160,21 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
     )
   }
 
-  if (phase === 'review' && results) {
-    return (
-      <div className="card max-w-2xl mx-auto p-6 sm:p-8">
-        <h2 className="text-xl font-semibold mb-4">Hasil Penempatan</h2>
-        <div className="space-y-2">
-          {results.placements.map((p) => (
-            <div key={p.expected} className={`flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm ${p.correct ? 'bg-ok-50 text-ok-700' : 'bg-bad-50 text-bad-700'}`}>
-              <span className="font-medium w-5">{p.correct ? '✓' : '✗'}</span>
-              <span className="font-semibold flex-1">{p.expected}</span>
-              {!p.correct && <span className="text-xs">Kamu taruh: {p.placed}</span>}
-            </div>
-          ))}
-        </div>
-      </div>
-    )
-  }
-
   const slotComp = (pos: string) => placed[pos] ? SLOTS.find((s) => s.id === placed[pos]) : null
+
+  const wrongCount = Object.values(slotResults).filter((ok) => !ok).length
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
+      {/* Status bar */}
+      {phase === 'checking' && (
+        <div className="card p-4 bg-warn-50 border-warn-500 flex flex-col sm:flex-row items-center gap-3 text-sm">
+          <span className="font-semibold text-warn-700">{wrongCount} komponen salah posisi!</span>
+          <span className="text-ink-soft">Klik komponen merah untuk melepasnya, atau klik tombol di bawah untuk melepas semua yang salah.</span>
+          <Button variant="secondary" size="sm" onClick={fixAgain} className="ml-auto">Lepas yang salah</Button>
+        </div>
+      )}
+
       {/* ── Architecture Diagram ─────────────────────────────── */}
       <div className="card p-4 sm:p-6 overflow-x-auto">
         <div className="text-center font-bold text-sm text-ink-soft tracking-widest mb-4">CLUSTER</div>
@@ -158,7 +186,7 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
 
             {/* cloud-controller-manager (top) */}
             <div className="mb-3">
-              <ArchSlot position="cp-top" selected={selected} onClick={handleSlotClick} slotComp={slotComp} />
+              <ArchSlot position="cp-top" selected={selected} onClick={handleSlotClick} slotComp={slotComp} result={slotResults['cp-top']} checking={phase === 'checking'} />
             </div>
 
             {/* Arrows down */}
@@ -169,11 +197,11 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
             {/* etcd + kube-api-server (middle row) */}
             <div className="flex gap-3 mb-3 items-center">
               <div className="flex-1">
-                <ArchSlot position="cp-mid-left" selected={selected} onClick={handleSlotClick} slotComp={slotComp} />
+                <ArchSlot position="cp-mid-left" selected={selected} onClick={handleSlotClick} slotComp={slotComp} result={slotResults['cp-mid-left']} checking={phase === 'checking'} />
               </div>
               <svg width="24" height="12" viewBox="0 0 24 12"><path d="M2 6h20M18 2l4 4-4 4" stroke="#94a3b8" strokeWidth="1.5" fill="none" /><path d="M6 2L2 6l4 4" stroke="#94a3b8" strokeWidth="1.5" fill="none" /></svg>
               <div className="flex-[1.4]">
-                <ArchSlot position="cp-mid-right" selected={selected} onClick={handleSlotClick} slotComp={slotComp} large />
+                <ArchSlot position="cp-mid-right" selected={selected} onClick={handleSlotClick} slotComp={slotComp} result={slotResults['cp-mid-right']} checking={phase === 'checking'} large />
               </div>
             </div>
 
@@ -185,10 +213,10 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
             {/* scheduler + controller manager (bottom row) */}
             <div className="flex gap-3">
               <div className="flex-1">
-                <ArchSlot position="cp-bot-left" selected={selected} onClick={handleSlotClick} slotComp={slotComp} />
+                <ArchSlot position="cp-bot-left" selected={selected} onClick={handleSlotClick} slotComp={slotComp} result={slotResults['cp-bot-left']} checking={phase === 'checking'} />
               </div>
               <div className="flex-1">
-                <ArchSlot position="cp-bot-right" selected={selected} onClick={handleSlotClick} slotComp={slotComp} />
+                <ArchSlot position="cp-bot-right" selected={selected} onClick={handleSlotClick} slotComp={slotComp} result={slotResults['cp-bot-right']} checking={phase === 'checking'} />
               </div>
             </div>
           </div>
@@ -207,7 +235,7 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
             </div>
 
             {/* Node 1 */}
-            <NodeBox nodeNum={1} selected={selected} onClick={handleSlotClick} slotComp={slotComp} />
+            <NodeBox nodeNum={1} selected={selected} onClick={handleSlotClick} slotComp={slotComp} slotResults={slotResults} checking={phase === 'checking'} />
 
             {/* Node 2 (decorative) */}
             <div className="border-2 border-gray-300 rounded-xl p-4 opacity-40">
@@ -247,9 +275,10 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
         </div>
       )}
 
-      {allFilled && (
+      {/* Submit / Check */}
+      {allFilled && phase === 'placing' && (
         <div className="text-center">
-          <Button onClick={submit}>Periksa Jawaban</Button>
+          <Button onClick={check}>Periksa Jawaban</Button>
         </div>
       )}
     </div>
@@ -258,48 +287,57 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
 
 /* ── Architecture slot (drop target) ───────────────────────────── */
 
-function ArchSlot({ position, selected, onClick, slotComp, large }: {
+function ArchSlot({ position, selected, onClick, slotComp, result, checking, large }: {
   position: string; selected: string | null
   onClick: (pos: string) => void; slotComp: (pos: string) => Slot | null | undefined
-  large?: boolean
+  result?: boolean; checking: boolean; large?: boolean
 }) {
   const comp = slotComp(position)
   const isEmpty = !comp
   const isTarget = !!selected && isEmpty
+  const showResult = checking && result !== undefined
+
+  let style: string
+  if (showResult && result) {
+    style = 'bg-ok-500 border-ok-500 text-white'
+  } else if (showResult && !result) {
+    style = 'bg-bad-500 border-bad-500 text-white cursor-pointer hover:bg-bad-700 animate-pulse'
+  } else if (comp) {
+    style = 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700 cursor-pointer'
+  } else if (isTarget) {
+    style = 'bg-blue-50 border-blue-400 text-blue-500 border-dashed animate-pulse'
+  } else {
+    style = 'bg-gray-50 border-gray-300 text-gray-400 border-dashed'
+  }
 
   return (
     <button
       onClick={() => onClick(position)}
-      className={`w-full rounded-lg border-2 text-xs font-semibold text-center transition-all
-        ${large ? 'h-14 px-2' : 'h-11 px-2'}
-        ${comp
-          ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700 cursor-pointer'
-          : isTarget
-            ? 'bg-blue-50 border-blue-400 text-blue-500 border-dashed animate-pulse'
-            : 'bg-gray-50 border-gray-300 text-gray-400 border-dashed'}`}
+      className={`w-full rounded-lg border-2 text-xs font-semibold text-center transition-all ${large ? 'h-14 px-2' : 'h-11 px-2'} ${style}`}
     >
       {comp ? comp.label : '?'}
+      {showResult && !result && <span className="ml-1 text-[10px] opacity-75">(klik untuk lepas)</span>}
     </button>
   )
 }
 
 /* ── Worker Node box ───────────────────────────────────────────── */
 
-function NodeBox({ nodeNum, selected, onClick, slotComp }: {
+function NodeBox({ nodeNum, selected, onClick, slotComp, slotResults, checking }: {
   nodeNum: number; selected: string | null
   onClick: (pos: string) => void; slotComp: (pos: string) => Slot | null | undefined
+  slotResults: SlotResult; checking: boolean
 }) {
   return (
     <div className="border-2 border-blue-400 rounded-xl p-4">
       <div className="text-xs font-bold text-blue-500 tracking-wider mb-3">NODE {nodeNum}</div>
 
-      {/* kubelet + kube-proxy */}
       <div className="flex gap-3 mb-3">
         <div className="flex-1">
-          <ArchSlot position="node-top-left" selected={selected} onClick={onClick} slotComp={slotComp} />
+          <ArchSlot position="node-top-left" selected={selected} onClick={onClick} slotComp={slotComp} result={slotResults['node-top-left']} checking={checking} />
         </div>
         <div className="flex-1">
-          <ArchSlot position="node-top-right" selected={selected} onClick={onClick} slotComp={slotComp} />
+          <ArchSlot position="node-top-right" selected={selected} onClick={onClick} slotComp={slotComp} result={slotResults['node-top-right']} checking={checking} />
         </div>
       </div>
 
@@ -310,8 +348,7 @@ function NodeBox({ nodeNum, selected, onClick, slotComp }: {
         <div className="w-11 h-11 rounded-lg bg-blue-600 flex items-center justify-center text-[10px] text-white font-semibold">pod</div>
       </div>
 
-      {/* CRI slot */}
-      <ArchSlot position="node-bot" selected={selected} onClick={onClick} slotComp={slotComp} />
+      <ArchSlot position="node-bot" selected={selected} onClick={onClick} slotComp={slotComp} result={slotResults['node-bot']} checking={checking} />
     </div>
   )
 }
