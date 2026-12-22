@@ -56,23 +56,6 @@ const CHALLENGES: YamlChallenge[] = [
       '  ports:\n  - port: 80\n    targetPort: 80\n    nodePort: 30080',
     ],
   },
-  {
-    title: 'Full Stack: Deployment + Service',
-    description: 'Susun manifest lengkap: Deployment "web-app" (3 replika, nginx) DAN Service NodePort "web-np" (port 30080) dalam satu file. Pisahkan kedua manifest dengan "---".',
-    blocks: [
-      'apiVersion: apps/v1',
-      'kind: Deployment',
-      'metadata:\n  name: web-app',
-      'spec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: web',
-      '  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: nginx\n        image: nginx:latest\n        ports:\n        - containerPort: 80',
-      '---',
-      'apiVersion: v1',
-      'kind: Service',
-      'metadata:\n  name: web-np',
-      'spec:\n  type: NodePort\n  selector:\n    app: web',
-      '  ports:\n  - port: 80\n    targetPort: 80\n    nodePort: 30080',
-    ],
-  },
 ]
 
 function shuffle<T>(arr: T[]): T[] {
