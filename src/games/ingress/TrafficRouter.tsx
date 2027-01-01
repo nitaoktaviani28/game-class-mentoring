@@ -46,15 +46,58 @@ const CHALLENGES: IngressChallenge[] = [
     services: ['frontend-svc', 'api-svc', 'monitoring-svc', 'cache-svc'],
   },
   {
-    title: 'Complex Routing + Default',
-    description: 'Route "app.example.com/api" → "api-svc:8080", "app.example.com/admin" → "admin-svc:3000", "app.example.com/" → "frontend-svc:80". Traffic tak cocok ke "fallback-svc".',
+    title: 'Multi-Path + Multi-Host',
+    description: 'Route "web.myapp.com/" → "frontend-svc:80", "web.myapp.com/assets" → "cdn-svc:8080", dan "api.myapp.com/" → "api-svc:3000".',
+    rules: [
+      { host: 'web.myapp.com', path: '/', serviceName: 'frontend-svc', servicePort: 80 },
+      { host: 'web.myapp.com', path: '/assets', serviceName: 'cdn-svc', servicePort: 8080 },
+      { host: 'api.myapp.com', path: '/', serviceName: 'api-svc', servicePort: 3000 },
+    ],
+    services: ['frontend-svc', 'api-svc', 'cdn-svc', 'cache-svc', 'db-svc'],
+  },
+  {
+    title: 'Default Backend',
+    description: 'Route "app.example.com/api" → "api-svc:8080" dan "app.example.com/" → "frontend-svc:80". Semua traffic lain yang tidak cocok harus diarahkan ke "fallback-svc".',
     rules: [
       { host: 'app.example.com', path: '/api', serviceName: 'api-svc', servicePort: 8080 },
-      { host: 'app.example.com', path: '/admin', serviceName: 'admin-svc', servicePort: 3000 },
       { host: 'app.example.com', path: '/', serviceName: 'frontend-svc', servicePort: 80 },
     ],
-    services: ['frontend-svc', 'api-svc', 'admin-svc', 'fallback-svc', 'db-svc'],
+    services: ['frontend-svc', 'api-svc', 'fallback-svc', 'db-svc'],
     defaultBackend: 'fallback-svc',
+  },
+  {
+    title: 'Microservices Routing',
+    description: 'Platform e-commerce: "shop.co/products" → "product-svc:8080", "shop.co/cart" → "cart-svc:8080", "shop.co/pay" → "payment-svc:443", "shop.co/" → "frontend-svc:80".',
+    rules: [
+      { host: 'shop.co', path: '/products', serviceName: 'product-svc', servicePort: 8080 },
+      { host: 'shop.co', path: '/cart', serviceName: 'cart-svc', servicePort: 8080 },
+      { host: 'shop.co', path: '/pay', serviceName: 'payment-svc', servicePort: 443 },
+      { host: 'shop.co', path: '/', serviceName: 'frontend-svc', servicePort: 80 },
+    ],
+    services: ['frontend-svc', 'product-svc', 'cart-svc', 'payment-svc', 'order-svc', 'db-svc'],
+  },
+  {
+    title: 'Multi-Tenant SaaS',
+    description: 'SaaS platform: "tenant-a.saas.io/" → "tenant-a-svc:80", "tenant-b.saas.io/" → "tenant-b-svc:80", "admin.saas.io/" → "admin-svc:3000". Default backend ke "landing-svc".',
+    rules: [
+      { host: 'tenant-a.saas.io', path: '/', serviceName: 'tenant-a-svc', servicePort: 80 },
+      { host: 'tenant-b.saas.io', path: '/', serviceName: 'tenant-b-svc', servicePort: 80 },
+      { host: 'admin.saas.io', path: '/', serviceName: 'admin-svc', servicePort: 3000 },
+    ],
+    services: ['tenant-a-svc', 'tenant-b-svc', 'admin-svc', 'landing-svc', 'monitoring-svc'],
+    defaultBackend: 'landing-svc',
+  },
+  {
+    title: 'Full Stack + Default',
+    description: 'Route "app.dev/api/v1" → "api-v1-svc:8080", "app.dev/api/v2" → "api-v2-svc:8080", "app.dev/ws" → "websocket-svc:9090", "app.dev/" → "frontend-svc:80". Default backend ke "maintenance-svc".',
+    rules: [
+      { host: 'app.dev', path: '/api/v1', serviceName: 'api-v1-svc', servicePort: 8080 },
+      { host: 'app.dev', path: '/api/v2', serviceName: 'api-v2-svc', servicePort: 8080 },
+      { host: 'app.dev', path: '/ws', serviceName: 'websocket-svc', servicePort: 9090 },
+      { host: 'app.dev', path: '/', serviceName: 'frontend-svc', servicePort: 80 },
+    ],
+    services: ['frontend-svc', 'api-v1-svc', 'api-v2-svc', 'websocket-svc', 'maintenance-svc', 'logging-svc'],
+    defaultBackend: 'maintenance-svc',
   },
 ]
 
@@ -164,8 +207,8 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
 
     if (roundIdx + 1 >= CHALLENGES.length) {
       const seconds = Math.round((Date.now() - startTime.current) / 1000)
-      const timeBonus = Math.max(0, 1 - seconds / 300)
-      const attemptPenalty = Math.max(0, 1 - (totalAttempts - CHALLENGES.length) * 0.05)
+      const timeBonus = Math.max(0, 1 - seconds / 480)
+      const attemptPenalty = Math.max(0, 1 - (totalAttempts - CHALLENGES.length) * 0.04)
       const score = Math.round(600 + timeBonus * 200 + attemptPenalty * 200)
       const r: IngressResult = { durationSeconds: seconds, correct: CHALLENGES.length, incorrect: 0, score, rounds: updatedLog }
       abandoned.current = true
@@ -374,10 +417,25 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
         </div>
       </div>
 
+      {/* Default backend explanation */}
+      {challenge.defaultBackend && (
+        <div className="card p-4 bg-amber-50 border-amber-200 text-sm space-y-2">
+          <p className="font-semibold text-amber-800">Apa itu Default Backend?</p>
+          <p className="text-amber-700">
+            <strong>Default Backend</strong> adalah Service cadangan yang menangani <em>semua request yang tidak cocok</em> dengan rule manapun.
+            Misalnya, jika ada request ke host atau path yang tidak terdaftar di Ingress rules, traffic tersebut akan diarahkan ke default backend.
+          </p>
+          <p className="text-amber-700">
+            <strong>Kenapa harus ada?</strong> Tanpa default backend, request yang tidak cocok akan mendapat error <code className="bg-amber-100 px-1 rounded">404</code> langsung dari Ingress Controller.
+            Dengan default backend, kamu bisa menampilkan halaman custom (misal: halaman maintenance, landing page, atau pesan error yang informatif) — sehingga user experience tetap terjaga.
+          </p>
+        </div>
+      )}
+
       {/* Hint card */}
       <div className="card p-3 bg-canvas text-xs text-ink-mute">
         <span className="font-medium text-ink-soft">Ingat: </span>
-        Ingress matching dilakukan berdasarkan <code className="bg-black/5 px-1 rounded">host</code> + <code className="bg-black/5 px-1 rounded">path</code>. Path yang lebih spesifik (/api) diprioritaskan sebelum path umum (/).
+        Ingress matching dilakukan berdasarkan <code className="bg-black/5 px-1 rounded">host</code> + <code className="bg-black/5 px-1 rounded">path</code>. Path yang lebih spesifik (/api/v1) diprioritaskan sebelum path umum (/). Jika tidak ada rule yang cocok, traffic akan jatuh ke <strong>default backend</strong> (jika ada).
       </div>
 
       {/* Check button */}
