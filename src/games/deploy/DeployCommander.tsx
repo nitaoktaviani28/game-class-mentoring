@@ -133,22 +133,19 @@ export function DeployCommander({ onStart, onComplete, onAbandon }: Props) {
   const [greenPods, setGreenPods] = useState<Pod[]>([])
   const [trafficSwitched, setTrafficSwitched] = useState(false)
   const [canaryDeployed, setCanaryDeployed] = useState(false)
-  const [errorRate, setErrorRate] = useState(0)
-  const [errorHistory, setErrorHistory] = useState<number[]>([])
-  const [monitorTicks, setMonitorTicks] = useState(0)
+  const [canaryStep, setCanaryStep] = useState(0) // 0=not started, 1=30%, 2=70%, 3=ready to decide
+  const [canaryResults, setCanaryResults] = useState<{ traffic: number; errorRate: number; status: string }[]>([])
   const [decision, setDecision] = useState<string | null>(null)
   const [decisionCorrect, setDecisionCorrect] = useState<boolean | null>(null)
   const [roundLog, setRoundLog] = useState<{ title: string; strategy: Strategy; decision: string; correct: boolean }[]>([])
   const [mistakes, setMistakes] = useState(0)
   const startTime = useRef(0)
   const abandoned = useRef(false)
-  const monitorInterval = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const round = ROUNDS[roundIdx]
 
   useEffect(() => {
     return () => {
-      if (monitorInterval.current) clearInterval(monitorInterval.current)
       if (!abandoned.current && phase !== 'intro' && phase !== 'done') { abandoned.current = true; onAbandon() }
     }
   }, [phase, onAbandon])
@@ -165,12 +162,10 @@ export function DeployCommander({ onStart, onComplete, onAbandon }: Props) {
     setGreenPods([])
     setTrafficSwitched(false)
     setCanaryDeployed(false)
-    setErrorRate(0)
-    setErrorHistory([])
-    setMonitorTicks(0)
+    setCanaryStep(0)
+    setCanaryResults([])
     setDecision(null)
     setDecisionCorrect(null)
-    if (monitorInterval.current) { clearInterval(monitorInterval.current); monitorInterval.current = null }
   }
 
   const begin = useCallback(async () => {
@@ -239,7 +234,7 @@ export function DeployCommander({ onStart, onComplete, onAbandon }: Props) {
     setPhase('decided')
   }
 
-  /* ── Canary logic ────────────────────────────────────────────── */
+  /* ── Canary logic (step-based simulation) ─────────────────── */
 
   function deployCanary() {
     if (phase !== 'deploying' || round.strategy !== 'canary' || canaryDeployed) return
@@ -248,28 +243,22 @@ export function DeployCommander({ onStart, onComplete, onAbandon }: Props) {
     setGreenPods([canaryPod])
     setTimeout(() => {
       setGreenPods([{ ...canaryPod, status: 'ready', receivesTraffic: true }])
+      const errRate = round.hasV2Bug ? Math.round((15 + Math.random() * 12) * 10) / 10 : Math.round((0.5 + Math.random() * 2) * 10) / 10
+      setCanaryResults([{ traffic: 30, errorRate: errRate, status: errRate > 10 ? 'Error tinggi!' : 'Stabil' }])
+      setCanaryStep(1)
       setPhase('monitoring')
-      startMonitoring()
     }, 400)
   }
 
-  function startMonitoring() {
-    if (monitorInterval.current) clearInterval(monitorInterval.current)
-    let tick = 0
-    monitorInterval.current = setInterval(() => {
-      tick++
-      setMonitorTicks(tick)
-      const base = round.hasV2Bug ? 12 + Math.random() * 18 : 0.5 + Math.random() * 3
-      const rate = Math.round(base * 10) / 10
-      setErrorRate(rate)
-      setErrorHistory((prev) => [...prev, rate])
-      if (tick >= 5 && monitorInterval.current) { clearInterval(monitorInterval.current); monitorInterval.current = null }
-    }, 400)
+  function canaryScaleUp() {
+    if (phase !== 'monitoring' || canaryStep !== 1) return
+    const errRate = round.hasV2Bug ? Math.round((18 + Math.random() * 15) * 10) / 10 : Math.round((0.8 + Math.random() * 2.5) * 10) / 10
+    setCanaryResults((prev) => [...prev, { traffic: 70, errorRate: errRate, status: errRate > 10 ? 'Error tinggi!' : 'Stabil' }])
+    setCanaryStep(2)
   }
 
   function canaryPromote() {
-    if (phase !== 'monitoring') return
-    if (monitorInterval.current) { clearInterval(monitorInterval.current); monitorInterval.current = null }
+    if (phase !== 'monitoring' || canaryStep < 1) return
     const correct = !round.hasV2Bug
     setDecision(`Promote - semua pod di-upgrade ke ${round.newVersion}`)
     setDecisionCorrect(correct)
@@ -278,8 +267,7 @@ export function DeployCommander({ onStart, onComplete, onAbandon }: Props) {
   }
 
   function canaryRollback() {
-    if (phase !== 'monitoring') return
-    if (monitorInterval.current) { clearInterval(monitorInterval.current); monitorInterval.current = null }
+    if (phase !== 'monitoring' || canaryStep < 1) return
     const correct = round.hasV2Bug
     setDecision(`Rollback - canary dihapus, tetap ${round.currentVersion}`)
     setDecisionCorrect(correct)
@@ -595,55 +583,54 @@ export function DeployCommander({ onStart, onComplete, onAbandon }: Props) {
         </div>
       </div>
 
-      {/* Monitoring dashboard */}
-      {round.strategy === 'canary' && canaryDeployed && (
+      {/* Canary monitoring - step based */}
+      {round.strategy === 'canary' && canaryDeployed && phase === 'monitoring' && (
         <div className="card p-5">
-          <div className="text-xs font-semibold text-ink-soft mb-3">Monitoring - {round.appName} {round.newVersion}</div>
-          <div className="grid grid-cols-3 gap-4 mb-4">
-            <div className="rounded-lg bg-canvas border border-line p-3 text-center">
-              <div className="text-xs text-ink-mute">Error Rate</div>
-              <div className={`text-2xl font-bold tabular-nums ${errorRate > 10 ? 'text-bad-700' : errorRate > 5 ? 'text-warn-600' : 'text-ok-700'}`}>
-                {errorRate}%
-              </div>
-            </div>
-            <div className="rounded-lg bg-canvas border border-line p-3 text-center">
-              <div className="text-xs text-ink-mute">Samples</div>
-              <div className="text-2xl font-bold tabular-nums">{monitorTicks}/5</div>
-            </div>
-            <div className="rounded-lg bg-canvas border border-line p-3 text-center">
-              <div className="text-xs text-ink-mute">Canary Traffic</div>
-              <div className="text-2xl font-bold tabular-nums text-amber-600">~20%</div>
-            </div>
+          <div className="text-xs font-semibold text-ink-soft mb-3">Canary Monitoring - {round.appName} {round.newVersion}</div>
+
+          {/* Step progress */}
+          <div className="flex items-center gap-2 mb-4">
+            {[{ pct: 30, step: 1 }, { pct: 70, step: 2 }, { pct: 100, step: 3 }].map((s) => (
+              <div key={s.pct} className={`flex-1 h-2 rounded-full ${canaryStep >= s.step ? (s.step === 3 ? 'bg-ok-500' : 'bg-amber-400') : 'bg-gray-200'}`} />
+            ))}
           </div>
 
-          {/* Error rate history */}
-          <div className="flex items-end gap-1 h-12 mb-4">
-            {errorHistory.map((rate, i) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-0.5">
-                <div
-                  className={`w-full rounded-t transition-all ${rate > 10 ? 'bg-bad-400' : rate > 5 ? 'bg-warn-400' : 'bg-ok-400'}`}
-                  style={{ height: `${Math.min(rate * 1.5, 48)}px` }}
-                />
-                <span className="text-[8px] text-ink-mute">{rate}%</span>
-              </div>
-            ))}
-            {Array.from({ length: 5 - errorHistory.length }, (_, i) => (
-              <div key={`empty-${i}`} className="flex-1 flex flex-col items-center gap-0.5">
-                <div className="w-full h-1 rounded bg-gray-100" />
-                <span className="text-[8px] text-ink-mute">-</span>
+          {/* Results table */}
+          <div className="space-y-2 mb-4">
+            {canaryResults.map((r, i) => (
+              <div key={i} className={`flex items-center justify-between rounded-lg border p-3 ${r.errorRate > 10 ? 'bg-bad-50 border-bad-300' : 'bg-ok-50 border-ok-300'}`}>
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-bold tabular-nums w-12">{r.traffic}%</span>
+                  <span className="text-xs text-ink-mute">traffic ke canary</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className={`text-sm font-bold tabular-nums ${r.errorRate > 10 ? 'text-bad-700' : 'text-ok-700'}`}>
+                    Error: {r.errorRate}%
+                  </span>
+                  <span className={`text-xs font-semibold px-2 py-0.5 rounded ${r.errorRate > 10 ? 'bg-bad-100 text-bad-700' : 'bg-ok-100 text-ok-700'}`}>
+                    {r.status}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
 
-          {phase === 'monitoring' && monitorTicks >= 3 && (
-            <div className="flex gap-3 justify-center">
-              <Button onClick={canaryPromote}>Promote (deploy semua {round.newVersion})</Button>
-              <Button variant="danger" onClick={canaryRollback}>Rollback (hapus canary)</Button>
-            </div>
-          )}
-          {phase === 'monitoring' && monitorTicks < 3 && (
-            <div className="text-center text-sm text-ink-mute animate-pulse">Mengumpulkan data... ({monitorTicks}/3 minimum)</div>
-          )}
+          {/* Action buttons */}
+          <div className="flex gap-3 justify-center">
+            {canaryStep === 1 && (
+              <>
+                <Button onClick={canaryScaleUp}>Scale ke 70% traffic</Button>
+                <Button onClick={canaryPromote}>Promote ke 100%</Button>
+                <Button variant="danger" onClick={canaryRollback}>Rollback</Button>
+              </>
+            )}
+            {canaryStep === 2 && (
+              <>
+                <Button onClick={canaryPromote}>Promote ke 100%</Button>
+                <Button variant="danger" onClick={canaryRollback}>Rollback</Button>
+              </>
+            )}
+          </div>
         </div>
       )}
 
