@@ -250,7 +250,7 @@ export function DeployCommander({ onStart, onComplete, onAbandon }: Props) {
       setGreenPods([{ ...canaryPod, status: 'ready', receivesTraffic: true }])
       setPhase('monitoring')
       startMonitoring()
-    }, 800)
+    }, 400)
   }
 
   function startMonitoring() {
@@ -264,7 +264,7 @@ export function DeployCommander({ onStart, onComplete, onAbandon }: Props) {
       setErrorRate(rate)
       setErrorHistory((prev) => [...prev, rate])
       if (tick >= 5 && monitorInterval.current) { clearInterval(monitorInterval.current); monitorInterval.current = null }
-    }, 800)
+    }, 400)
   }
 
   function canaryPromote() {
