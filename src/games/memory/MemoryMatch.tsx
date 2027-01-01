@@ -205,7 +205,7 @@ export function MemoryMatch({ pools, onStart, onComplete, onAbandon }: Props) {
         })}
       </div>
       <p className="mt-4 text-xs text-ink-mute text-center" aria-live="polite">
-        {wrong.length ? 'Tidak cocok — coba lagi' : matched.length === totalPairs ? 'Semua pasangan cocok!' : <><Badge tone="neutral">Tips</Badge> <span className="ml-1">Waktu mulai berjalan saat kartu pertama dibalik.</span></>}
+        {wrong.length ? 'Tidak cocok - coba lagi' : matched.length === totalPairs ? 'Semua pasangan cocok!' : <><Badge tone="neutral">Tips</Badge> <span className="ml-1">Waktu mulai berjalan saat kartu pertama dibalik.</span></>}
       </p>
     </div>
   )

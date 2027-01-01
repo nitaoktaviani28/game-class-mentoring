@@ -229,7 +229,7 @@ export function YamlBuilder({ onStart, onComplete, onAbandon }: Props) {
           <ol className="list-decimal list-inside space-y-1 text-ink-soft">
             <li>Baca deskripsi manifest yang harus dibuat.</li>
             <li><strong>Drag & drop</strong> blok YAML ke urutan yang benar.</li>
-            <li>Klik <strong>Periksa</strong> — blok benar jadi <span className="text-ok-700 font-semibold">hijau</span>, salah jadi <span className="text-bad-700 font-semibold">merah</span>.</li>
+            <li>Klik <strong>Periksa</strong> - blok benar jadi <span className="text-ok-700 font-semibold">hijau</span>, salah jadi <span className="text-bad-700 font-semibold">merah</span>.</li>
             <li>Perbaiki urutan yang salah, lalu periksa lagi sampai benar.</li>
             <li>Ada {CHALLENGES.length} ronde: {CHALLENGES.map((c) => c.title).join(', ')}.</li>
           </ol>

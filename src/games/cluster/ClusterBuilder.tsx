@@ -151,7 +151,7 @@ export function ClusterBuilder({ onStart, onComplete, onAbandon }: Props) {
             <li>Klik slot kosong di diagram arsitektur untuk menempatkannya.</li>
             <li>Setiap komponen punya <em>hint</em> untuk membantu.</li>
             <li>Klik komponen yang sudah ditempatkan untuk melepasnya.</li>
-            <li>Klik <strong>Periksa</strong> — yang benar jadi <span className="text-ok-700 font-semibold">hijau</span>, salah jadi <span className="text-bad-700 font-semibold">merah</span>.</li>
+            <li>Klik <strong>Periksa</strong> - yang benar jadi <span className="text-ok-700 font-semibold">hijau</span>, salah jadi <span className="text-bad-700 font-semibold">merah</span>.</li>
             <li>Perbaiki yang salah, lalu periksa lagi sampai semua benar!</li>
           </ol>
         </div>

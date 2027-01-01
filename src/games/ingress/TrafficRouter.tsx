@@ -235,7 +235,7 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
           <ol className="list-decimal list-inside space-y-1 text-ink-soft">
             <li>Baca skenario routing yang diminta.</li>
             <li>Untuk setiap rule (host + path), pilih <strong>Service</strong> yang tepat dari daftar.</li>
-            <li>Klik <strong>Periksa</strong> — rule benar jadi <span className="text-ok-700 font-semibold">hijau</span>, salah jadi <span className="text-bad-700 font-semibold">merah</span>.</li>
+            <li>Klik <strong>Periksa</strong> - rule benar jadi <span className="text-ok-700 font-semibold">hijau</span>, salah jadi <span className="text-bad-700 font-semibold">merah</span>.</li>
             <li>Ada {CHALLENGES.length} ronde dengan tingkat kesulitan meningkat.</li>
           </ol>
         </div>
@@ -427,7 +427,7 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
           </p>
           <p className="text-amber-700">
             <strong>Kenapa harus ada?</strong> Tanpa default backend, request yang tidak cocok akan mendapat error <code className="bg-amber-100 px-1 rounded">404</code> langsung dari Ingress Controller.
-            Dengan default backend, kamu bisa menampilkan halaman custom (misal: halaman maintenance, landing page, atau pesan error yang informatif) — sehingga user experience tetap terjaga.
+            Dengan default backend, kamu bisa menampilkan halaman custom (misal: halaman maintenance, landing page, atau pesan error yang informatif) - sehingga user experience tetap terjaga.
           </p>
         </div>
       )}

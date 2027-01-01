@@ -25,7 +25,7 @@ export default function AdminGames() {
 
   return (
     <>
-      <PageHeader title="Game & topik" subtitle="Kelola konten game. Perubahan langsung berlaku — tanpa build ulang."
+      <PageHeader title="Game & topik" subtitle="Kelola konten game. Perubahan langsung berlaku - tanpa build ulang."
         actions={<Link to="/admin/games/new" className="h-10 px-4 inline-flex items-center rounded-lg bg-brand-500 text-white text-sm font-medium hover:bg-brand-600">Game baru</Link>} />
       {loading ? <Loading /> : error || !data ? <ErrorState message={error ?? ''} onRetry={reload} /> : (
         <>

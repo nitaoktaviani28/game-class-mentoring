@@ -52,7 +52,7 @@ const ROUNDS: Round[] = [
     title: 'Canary (Sukses)',
     strategy: 'canary',
     description: 'Sama seperti sebelumnya, tapi kali ini v2 stabil. Deploy canary, monitor, lalu promote jika aman!',
-    hint: 'Deploy canary, perhatikan error rate. Kali ini versi baru mungkin aman — perhatikan baik-baik sebelum memutuskan.',
+    hint: 'Deploy canary, perhatikan error rate. Kali ini versi baru mungkin aman - perhatikan baik-baik sebelum memutuskan.',
     totalPods: 4,
     hasV2Bug: false,
   },
@@ -216,7 +216,7 @@ export function DeployCommander({ onStart, onComplete, onAbandon }: Props) {
     if (phase !== 'monitoring') return
     if (monitorInterval.current) { clearInterval(monitorInterval.current); monitorInterval.current = null }
     const correct = !round.hasV2Bug
-    setDecision('Promote — semua pod di-upgrade ke v2')
+    setDecision('Promote - semua pod di-upgrade ke v2')
     setDecisionCorrect(correct)
     if (!correct) setMistakes((m) => m + 1)
     setPhase('decided')
@@ -226,7 +226,7 @@ export function DeployCommander({ onStart, onComplete, onAbandon }: Props) {
     if (phase !== 'monitoring') return
     if (monitorInterval.current) { clearInterval(monitorInterval.current); monitorInterval.current = null }
     const correct = round.hasV2Bug
-    setDecision('Rollback — canary dihapus, tetap v1')
+    setDecision('Rollback - canary dihapus, tetap v1')
     setDecisionCorrect(correct)
     if (!correct) setMistakes((m) => m + 1)
     setPhase('decided')

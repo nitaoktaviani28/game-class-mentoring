@@ -73,7 +73,7 @@ function Round({ roundId, onFinished }: { roundId: string; onFinished: () => voi
       </div>
 
       <div className="card p-6">
-        <div className="text-xs text-ink-mute">Petunjuk saat ini — bacakan ke peserta</div>
+        <div className="text-xs text-ink-mute">Petunjuk saat ini - bacakan ke peserta</div>
         {current
           ? <><p className="mt-2 text-xl font-medium leading-snug">{current.text}</p><p className="mt-2 text-sm text-ok-700">Jawaban: <b>{current.term}</b></p></>
           : <p className="mt-2 text-ink-soft">Belum ada petunjuk. Tekan tombol di bawah untuk memulai.</p>}
