@@ -15,6 +15,8 @@ interface IngressChallenge {
   title: string
   context: string
   description: string
+  isPreIngress?: boolean
+  preIngressQuestion?: { question: string; options: { label: string; correct: boolean; explanation: string }[] }
   rules: IngressRule[]
   services: string[]
   defaultBackend?: string
@@ -23,6 +25,24 @@ interface IngressChallenge {
 }
 
 const CHALLENGES: IngressChallenge[] = [
+  {
+    title: 'Tanpa Ingress',
+    isPreIngress: true,
+    context: 'Kamu baru deploy 3 aplikasi di Kubernetes: frontend (port 80), API (port 8080), dan admin panel (port 3000). Semuanya sudah jalan sebagai ClusterIP Service. Tapi masalahnya, ClusterIP hanya bisa diakses dari dalam cluster. Bagaimana caranya user dari luar bisa mengakses ketiga aplikasi ini?',
+    description: 'Pilih cara yang paling tepat untuk mengekspos 3 aplikasi ke luar cluster.',
+    preIngressQuestion: {
+      question: 'Tanpa Ingress, bagaimana kamu mengekspos 3 aplikasi ini ke internet?',
+      options: [
+        { label: 'Buat 3 LoadBalancer Service (satu per aplikasi)', correct: false, explanation: 'Secara teknis bisa, tapi setiap LoadBalancer Service membuat cloud load balancer baru. Artinya kamu bayar 3x biaya load balancer, dan setiap aplikasi punya IP address berbeda. User harus ingat 3 IP/domain berbeda. Untuk 3 app mungkin masih oke, tapi bayangkan kalau punya 20 microservice!' },
+        { label: 'Pakai NodePort untuk semua aplikasi', correct: false, explanation: 'NodePort mengekspos service di port 30000-32767 pada setiap node. Jadi user harus akses via IP:30080, IP:30081, IP:30082 - URL yang jelek dan susah diingat. Selain itu, NodePort punya range terbatas dan tidak support routing berdasarkan domain/path.' },
+        { label: 'Gunakan Ingress dengan satu LoadBalancer', correct: true, explanation: 'Dengan Ingress, kamu hanya butuh 1 LoadBalancer (hemat biaya!) yang mengarah ke Ingress Controller. Ingress Controller kemudian merouting traffic berdasarkan hostname dan path ke Service yang tepat. Satu IP, banyak aplikasi!' },
+        { label: 'Port-forward langsung dari kubectl', correct: false, explanation: 'kubectl port-forward hanya untuk development/debugging, bukan production. Koneksi akan putus kalau terminal ditutup, tidak bisa handle banyak user, dan tidak ada TLS/SSL. Ini bukan solusi untuk mengekspos aplikasi ke internet.' },
+      ],
+    },
+    rules: [],
+    services: [],
+    summary: 'Tanpa Ingress, setiap aplikasi butuh LoadBalancer sendiri (mahal) atau NodePort (URL jelek). Ingress menyelesaikan masalah ini: satu entry point untuk semua aplikasi, routing cerdas berdasarkan host dan path, hemat biaya, dan URL yang bersih. Di ronde berikutnya, kamu akan praktek langsung mengatur Ingress rules!',
+  },
   {
     title: 'Startup Blog',
     context: 'Kamu adalah DevOps engineer di sebuah startup. Tim kamu baru saja deploy blog perusahaan di Kubernetes. Blog ini diakses lewat domain "blog.startup.id" dan berjalan di Service "blog-svc" port 80. Selain itu, ada API internal untuk komentar di path "/api/comments" yang berjalan di "comment-svc" port 3000.',
@@ -60,19 +80,6 @@ const CHALLENGES: IngressChallenge[] = [
     defaultBackend: 'landing-svc',
     defaultExplanation: 'Default backend mengarah ke landing-svc. Jika ada yang mengakses subdomain yang tidak terdaftar (misal test.cloudboard.io), mereka akan melihat landing page "Daftar untuk mulai" alih-alih error 404. Ini penting untuk UX dan juga bisa digunakan untuk onboarding klien baru.',
     summary: 'Ronde ini menunjukkan host-based routing untuk multi-tenancy. Setiap tenant mendapat subdomain dan service terisolasi. Default backend menangkap request ke subdomain yang belum terdaftar, menampilkan halaman informatif alih-alih error.',
-  },
-  {
-    title: 'DevOps Internal Tools',
-    context: 'Tim DevOps di perusahaanmu punya beberapa tools internal yang diakses lewat domain "devtools.internal": Grafana untuk monitoring (/grafana), Kibana untuk log analysis (/logs), dan ArgoCD untuk GitOps (/argocd). Semua harus bisa diakses dari satu domain dengan default ke halaman portal.',
-    description: 'Atur routing untuk semua internal tools di satu domain, dengan halaman portal sebagai default.',
-    rules: [
-      { host: 'devtools.internal', path: '/grafana', serviceName: 'grafana-svc', servicePort: 3000, explanation: 'Grafana untuk monitoring metrics (CPU, memory, request rate) diakses di /grafana. Port 3000 adalah default port Grafana. Dengan Ingress, tim tidak perlu ingat port masing-masing tool.' },
-      { host: 'devtools.internal', path: '/logs', serviceName: 'kibana-svc', servicePort: 5601, explanation: 'Kibana untuk log analysis diakses di /logs. Port 5601 adalah default Kibana. Mengelompokkan semua tools di satu domain memudahkan manajemen TLS certificate dan access control.' },
-      { host: 'devtools.internal', path: '/argocd', serviceName: 'argocd-svc', servicePort: 8080, explanation: 'ArgoCD untuk GitOps deployment diakses di /argocd. Setiap tool jalan di port berbeda, tapi lewat Ingress semuanya bisa diakses via port 80/443 standar tanpa perlu ingat port spesifik.' },
-      { host: 'devtools.internal', path: '/', serviceName: 'portal-svc', servicePort: 80, explanation: 'Path / menampilkan portal page berisi daftar link ke semua tools. Ini jadi "homepage" untuk devtools.internal sehingga orang bisa menemukan tool yang mereka butuhkan.' },
-    ],
-    services: ['grafana-svc', 'kibana-svc', 'argocd-svc', 'portal-svc', 'jenkins-svc', 'vault-svc'],
-    summary: 'Ronde ini menunjukkan bagaimana Ingress menyederhanakan akses ke banyak internal tools. Tanpa Ingress, setiap tool perlu NodePort atau LoadBalancer sendiri. Dengan Ingress, semua diakses lewat satu domain dengan path berbeda.',
   },
   {
     title: 'API Versioning + WebSocket',
@@ -113,7 +120,7 @@ interface Props {
   onAbandon: () => void
 }
 
-type Phase = 'intro' | 'playing' | 'checking' | 'correct' | 'done'
+type Phase = 'intro' | 'pre-ingress' | 'pre-answered' | 'playing' | 'checking' | 'correct' | 'done'
 
 interface RuleAssignment {
   host: string
@@ -133,6 +140,7 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
   const [roundAttempts, setRoundAttempts] = useState(0)
   const [totalAttempts, setTotalAttempts] = useState(0)
   const [roundLog, setRoundLog] = useState<{ title: string; attempts: number; correct: boolean }[]>([])
+  const [preAnswer, setPreAnswer] = useState<number | null>(null)
   const startTime = useRef(0)
   const abandoned = useRef(false)
 
@@ -151,14 +159,22 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
     setDefaultSelection(null)
     setDefaultResult(null)
     setRoundAttempts(0)
+    setPreAnswer(null)
   }
 
   const begin = useCallback(async () => {
     await onStart()
     startTime.current = Date.now()
     initRound(0)
-    setPhase('playing')
+    setPhase(CHALLENGES[0].isPreIngress ? 'pre-ingress' : 'playing')
   }, [onStart])
+
+  function submitPreAnswer(idx: number) {
+    setPreAnswer(idx)
+    setRoundAttempts(1)
+    setTotalAttempts((t) => t + 1)
+    setPhase('pre-answered')
+  }
 
   function setService(ruleIdx: number, svc: string) {
     if (phase !== 'playing') return
@@ -184,7 +200,8 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
   }
 
   function nextRound() {
-    const updatedLog = [...roundLog, { title: challenge.title, attempts: roundAttempts, correct: true }]
+    const isPreCorrect = challenge.isPreIngress ? (challenge.preIngressQuestion?.options[preAnswer ?? -1]?.correct ?? false) : true
+    const updatedLog = [...roundLog, { title: challenge.title, attempts: roundAttempts, correct: isPreCorrect || !challenge.isPreIngress }]
     setRoundLog(updatedLog)
 
     if (roundIdx + 1 >= CHALLENGES.length) {
@@ -202,7 +219,7 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
     const nextIdx = roundIdx + 1
     setRoundIdx(nextIdx)
     initRound(nextIdx)
-    setPhase('playing')
+    setPhase(CHALLENGES[nextIdx].isPreIngress ? 'pre-ingress' : 'playing')
   }
 
   const allAssigned = assignments.every((a) => a.selectedService) && (!challenge.defaultBackend || defaultSelection)
@@ -226,6 +243,125 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
           <p>Ingress adalah resource Kubernetes yang mengatur akses HTTP/HTTPS dari luar cluster ke Service di dalamnya. Ingress melakukan routing berdasarkan <strong>hostname</strong> dan <strong>path</strong>, sehingga satu cluster bisa melayani banyak aplikasi lewat satu entry point.</p>
         </div>
         <Button onClick={begin}>Mulai</Button>
+      </div>
+    )
+  }
+
+  /* ── Pre-Ingress quiz round ──────────────────────────────────── */
+
+  if ((phase === 'pre-ingress' || phase === 'pre-answered') && challenge.isPreIngress && challenge.preIngressQuestion) {
+    const q = challenge.preIngressQuestion
+    const answered = phase === 'pre-answered' && preAnswer !== null
+    const selectedOpt = answered ? q.options[preAnswer] : null
+
+    return (
+      <div className="max-w-3xl mx-auto space-y-5">
+        {/* Round header */}
+        <div className="card p-4 flex items-center gap-4">
+          <div className="flex gap-1">
+            {CHALLENGES.map((_, i) => (
+              <div key={i} className={`w-8 h-2 rounded-full ${i < roundIdx ? 'bg-ok-500' : i === roundIdx ? 'bg-brand-500' : 'bg-gray-200'}`} />
+            ))}
+          </div>
+          <div className="text-sm font-medium">Ronde {roundIdx + 1}/{CHALLENGES.length}: <span className="text-brand-600">{challenge.title}</span></div>
+        </div>
+
+        {/* Context */}
+        <div className="card p-4 bg-gray-50 border-gray-200">
+          <div className="text-xs font-semibold text-ink-soft mb-1.5">Situasi</div>
+          <p className="text-sm text-ink">{challenge.context}</p>
+        </div>
+
+        {/* Diagram: tanpa Ingress */}
+        <div className="card p-5">
+          <div className="text-xs font-semibold text-ink-soft mb-3">Arsitektur saat ini (tanpa Ingress)</div>
+          <div className="flex flex-col items-center gap-3">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-full bg-blue-100 border-2 border-blue-400 flex items-center justify-center">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10A15.3 15.3 0 0112 2z" />
+                </svg>
+              </div>
+              <div className="text-2xl text-bad-500 font-bold">✗</div>
+              <div className="flex flex-col gap-2">
+                {['frontend-svc :80', 'api-svc :8080', 'admin-svc :3000'].map((svc) => (
+                  <div key={svc} className="flex items-center gap-2">
+                    <div className="w-36 h-9 rounded-lg bg-gray-100 border-2 border-gray-300 border-dashed flex items-center justify-center">
+                      <span className="text-xs font-mono text-ink-mute">{svc}</span>
+                    </div>
+                    <span className="text-[10px] text-bad-600 font-medium">ClusterIP (internal only)</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <p className="text-xs text-bad-600 font-medium text-center mt-1">User dari internet tidak bisa mengakses ClusterIP Service!</p>
+          </div>
+        </div>
+
+        {/* Question */}
+        <div className="card p-5">
+          <p className="font-semibold text-sm mb-4">{q.question}</p>
+          <div className="space-y-2">
+            {q.options.map((opt, i) => {
+              const isSelected = preAnswer === i
+              const showFeedback = answered
+              return (
+                <div key={i} className="space-y-1">
+                  <button
+                    onClick={() => !answered && submitPreAnswer(i)}
+                    disabled={answered}
+                    className={`w-full text-left p-3 rounded-lg border-2 transition-all text-sm
+                      ${showFeedback && isSelected && opt.correct ? 'border-ok-500 bg-ok-50' : ''}
+                      ${showFeedback && isSelected && !opt.correct ? 'border-bad-500 bg-bad-50' : ''}
+                      ${showFeedback && !isSelected && opt.correct ? 'border-ok-500 bg-ok-50/50' : ''}
+                      ${showFeedback && !isSelected && !opt.correct ? 'border-gray-200 bg-gray-50 opacity-50' : ''}
+                      ${!showFeedback ? 'border-line bg-white hover:border-brand-400 hover:bg-brand-50 cursor-pointer' : ''}
+                      disabled:cursor-default`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-bold
+                        ${showFeedback && opt.correct ? 'border-ok-500 bg-ok-500 text-white' : ''}
+                        ${showFeedback && isSelected && !opt.correct ? 'border-bad-500 bg-bad-500 text-white' : ''}
+                        ${showFeedback && !isSelected && !opt.correct ? 'border-gray-300 text-gray-400' : ''}
+                        ${!showFeedback ? 'border-gray-300 text-ink-mute' : ''}`}
+                      >
+                        {showFeedback && opt.correct ? '✓' : showFeedback && isSelected && !opt.correct ? '✗' : String.fromCharCode(65 + i)}
+                      </div>
+                      <span className={showFeedback && !isSelected && !opt.correct ? 'text-ink-mute' : ''}>{opt.label}</span>
+                    </div>
+                  </button>
+                  {showFeedback && (isSelected || opt.correct) && (
+                    <div className={`ml-10 pl-3 border-l-2 text-xs rounded-r p-2
+                      ${opt.correct ? 'border-ok-300 text-ok-800 bg-ok-50/50' : 'border-bad-300 text-bad-800 bg-bad-50/50'}`}
+                    >
+                      {opt.explanation}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Summary + next */}
+        {answered && (
+          <div className={`card p-5 ${selectedOpt?.correct ? 'bg-ok-50 border-ok-500' : 'bg-blue-50 border-blue-300'}`}>
+            <div className="flex items-start gap-3">
+              <span className={`text-xl ${selectedOpt?.correct ? 'text-ok-700' : 'text-blue-600'}`}>
+                {selectedOpt?.correct ? '✓' : 'i'}
+              </span>
+              <div className="flex-1">
+                <p className={`font-semibold text-sm ${selectedOpt?.correct ? 'text-ok-700' : 'text-blue-700'}`}>
+                  {selectedOpt?.correct ? 'Tepat!' : 'Jawaban yang tepat adalah Ingress.'}
+                </p>
+                <p className="text-sm text-ink-soft mt-1">{challenge.summary}</p>
+              </div>
+            </div>
+            <div className="mt-4 text-right">
+              <Button size="sm" onClick={nextRound}>Lanjut ke Praktek Ingress</Button>
+            </div>
+          </div>
+        )}
       </div>
     )
   }
