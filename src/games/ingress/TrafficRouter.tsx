@@ -8,96 +8,86 @@ interface IngressRule {
   path: string
   serviceName: string
   servicePort: number
+  explanation: string
 }
 
 interface IngressChallenge {
   title: string
+  context: string
   description: string
   rules: IngressRule[]
   services: string[]
   defaultBackend?: string
+  defaultExplanation?: string
+  summary: string
 }
 
 const CHALLENGES: IngressChallenge[] = [
   {
-    title: 'Single Host',
-    description: 'Sebuah aplikasi web berjalan di Service "web-svc:80". Arahkan semua traffic dari host "myapp.example.com" ke service tersebut.',
+    title: 'Startup Blog',
+    context: 'Kamu adalah DevOps engineer di sebuah startup. Tim kamu baru saja deploy blog perusahaan di Kubernetes. Blog ini diakses lewat domain "blog.startup.id" dan berjalan di Service "blog-svc" port 80. Selain itu, ada API internal untuk komentar di path "/api/comments" yang berjalan di "comment-svc" port 3000.',
+    description: 'Atur Ingress agar blog dan API komentar bisa diakses dari luar cluster.',
     rules: [
-      { host: 'myapp.example.com', path: '/', serviceName: 'web-svc', servicePort: 80 },
+      { host: 'blog.startup.id', path: '/api/comments', serviceName: 'comment-svc', servicePort: 3000, explanation: 'Path /api/comments harus diarahkan ke comment-svc karena service ini yang menangani logic komentar (create, read, delete). Kalau salah arah ke blog-svc, request API akan dapat HTML halaman blog, bukan JSON response.' },
+      { host: 'blog.startup.id', path: '/', serviceName: 'blog-svc', servicePort: 80, explanation: 'Path / (root) menangkap semua request lain selain /api/comments. Di sinilah halaman blog di-serve. Ingress memilih path paling spesifik duluan, jadi /api/comments tetap ke comment-svc meskipun / juga cocok.' },
     ],
-    services: ['web-svc', 'api-svc', 'db-svc'],
+    services: ['blog-svc', 'comment-svc', 'analytics-svc', 'db-svc'],
+    summary: 'Di ronde ini kamu belajar path-based routing dasar. Ingress mencocokkan path paling spesifik lebih dulu (/api/comments sebelum /), sehingga satu domain bisa melayani frontend dan API sekaligus.',
   },
   {
-    title: 'Path-Based Routing',
-    description: 'Satu domain "shop.example.com" perlu routing berbeda: /api ke "api-svc:8080" dan / ke "frontend-svc:80".',
+    title: 'E-Commerce Platform',
+    context: 'Sebuah e-commerce "TokoKu" memiliki arsitektur microservices. Mereka punya 4 service: product catalog, shopping cart, payment gateway, dan storefront. Semuanya diakses lewat domain "tokoku.co.id" dengan path berbeda.',
+    description: 'Atur routing untuk semua microservice e-commerce di satu domain.',
     rules: [
-      { host: 'shop.example.com', path: '/api', serviceName: 'api-svc', servicePort: 8080 },
-      { host: 'shop.example.com', path: '/', serviceName: 'frontend-svc', servicePort: 80 },
+      { host: 'tokoku.co.id', path: '/products', serviceName: 'catalog-svc', servicePort: 8080, explanation: 'Path /products mengarah ke catalog-svc yang menyimpan dan menampilkan daftar produk. Service ini terpisah agar bisa di-scale sendiri saat traffic browse produk tinggi (misal saat flash sale).' },
+      { host: 'tokoku.co.id', path: '/cart', serviceName: 'cart-svc', servicePort: 8080, explanation: 'Path /cart mengarah ke cart-svc yang mengelola keranjang belanja per user. Dipisah karena operasinya stateful (simpan session) dan butuh resource berbeda dari catalog.' },
+      { host: 'tokoku.co.id', path: '/pay', serviceName: 'payment-svc', servicePort: 443, explanation: 'Path /pay mengarah ke payment-svc di port 443 (HTTPS). Payment service dipisah untuk alasan keamanan (PCI-DSS compliance). Traffic pembayaran harus terisolasi dari service lain.' },
+      { host: 'tokoku.co.id', path: '/', serviceName: 'storefront-svc', servicePort: 80, explanation: 'Path / (root) mengarah ke storefront-svc yang menampilkan halaman utama toko. Semua request yang tidak cocok /products, /cart, atau /pay akan jatuh ke sini (homepage, about, dll).' },
     ],
-    services: ['frontend-svc', 'api-svc', 'payment-svc', 'db-svc'],
+    services: ['storefront-svc', 'catalog-svc', 'cart-svc', 'payment-svc', 'order-svc', 'notification-svc'],
+    summary: 'Ronde ini menunjukkan pola umum microservices: satu domain, banyak path. Setiap service punya tanggung jawab spesifik dan bisa di-scale secara independen. Ingress berperan sebagai "pintu gerbang" yang mengarahkan traffic ke service yang tepat.',
   },
   {
-    title: 'Multi-Host Routing',
-    description: 'Dua domain berbeda: "api.example.com" harus ke "api-svc:8080", dan "web.example.com" harus ke "frontend-svc:80".',
+    title: 'SaaS Multi-Tenant',
+    context: 'Kamu mengelola platform SaaS "CloudBoard" untuk manajemen project. Setiap klien mendapat subdomain sendiri. Saat ini ada 2 klien aktif: PT Maju (maju.cloudboard.io) dan CV Jaya (jaya.cloudboard.io). Ada juga admin dashboard di admin.cloudboard.io untuk tim internal.',
+    description: 'Atur host-based routing agar setiap tenant dan admin mendapat service masing-masing.',
     rules: [
-      { host: 'api.example.com', path: '/', serviceName: 'api-svc', servicePort: 8080 },
-      { host: 'web.example.com', path: '/', serviceName: 'frontend-svc', servicePort: 80 },
+      { host: 'maju.cloudboard.io', path: '/', serviceName: 'tenant-maju-svc', servicePort: 80, explanation: 'Setiap tenant mendapat service sendiri (tenant-maju-svc) untuk isolasi data dan performa. Kalau semua tenant pakai 1 service, satu tenant yang traffic-nya tinggi bisa mempengaruhi tenant lain (noisy neighbor problem).' },
+      { host: 'jaya.cloudboard.io', path: '/', serviceName: 'tenant-jaya-svc', servicePort: 80, explanation: 'Sama seperti tenant Maju, CV Jaya juga punya service terisolasi. Dengan host-based routing, Ingress membedakan request berdasarkan subdomain, bukan path. Ini memungkinkan setiap tenant punya URL yang bersih tanpa prefix path.' },
+      { host: 'admin.cloudboard.io', path: '/', serviceName: 'admin-svc', servicePort: 3000, explanation: 'Admin dashboard di subdomain terpisah (admin.cloudboard.io) untuk keamanan. Akses admin bisa dibatasi di level Ingress (misalnya dengan IP whitelist atau auth middleware) tanpa mempengaruhi tenant.' },
     ],
-    services: ['frontend-svc', 'api-svc', 'monitoring-svc', 'cache-svc'],
-  },
-  {
-    title: 'Multi-Path + Multi-Host',
-    description: 'Route "web.myapp.com/" → "frontend-svc:80", "web.myapp.com/assets" → "cdn-svc:8080", dan "api.myapp.com/" → "api-svc:3000".',
-    rules: [
-      { host: 'web.myapp.com', path: '/', serviceName: 'frontend-svc', servicePort: 80 },
-      { host: 'web.myapp.com', path: '/assets', serviceName: 'cdn-svc', servicePort: 8080 },
-      { host: 'api.myapp.com', path: '/', serviceName: 'api-svc', servicePort: 3000 },
-    ],
-    services: ['frontend-svc', 'api-svc', 'cdn-svc', 'cache-svc', 'db-svc'],
-  },
-  {
-    title: 'Default Backend',
-    description: 'Route "app.example.com/api" → "api-svc:8080" dan "app.example.com/" → "frontend-svc:80". Semua traffic lain yang tidak cocok harus diarahkan ke "fallback-svc".',
-    rules: [
-      { host: 'app.example.com', path: '/api', serviceName: 'api-svc', servicePort: 8080 },
-      { host: 'app.example.com', path: '/', serviceName: 'frontend-svc', servicePort: 80 },
-    ],
-    services: ['frontend-svc', 'api-svc', 'fallback-svc', 'db-svc'],
-    defaultBackend: 'fallback-svc',
-  },
-  {
-    title: 'Microservices Routing',
-    description: 'Platform e-commerce: "shop.co/products" → "product-svc:8080", "shop.co/cart" → "cart-svc:8080", "shop.co/pay" → "payment-svc:443", "shop.co/" → "frontend-svc:80".',
-    rules: [
-      { host: 'shop.co', path: '/products', serviceName: 'product-svc', servicePort: 8080 },
-      { host: 'shop.co', path: '/cart', serviceName: 'cart-svc', servicePort: 8080 },
-      { host: 'shop.co', path: '/pay', serviceName: 'payment-svc', servicePort: 443 },
-      { host: 'shop.co', path: '/', serviceName: 'frontend-svc', servicePort: 80 },
-    ],
-    services: ['frontend-svc', 'product-svc', 'cart-svc', 'payment-svc', 'order-svc', 'db-svc'],
-  },
-  {
-    title: 'Multi-Tenant SaaS',
-    description: 'SaaS platform: "tenant-a.saas.io/" → "tenant-a-svc:80", "tenant-b.saas.io/" → "tenant-b-svc:80", "admin.saas.io/" → "admin-svc:3000". Default backend ke "landing-svc".',
-    rules: [
-      { host: 'tenant-a.saas.io', path: '/', serviceName: 'tenant-a-svc', servicePort: 80 },
-      { host: 'tenant-b.saas.io', path: '/', serviceName: 'tenant-b-svc', servicePort: 80 },
-      { host: 'admin.saas.io', path: '/', serviceName: 'admin-svc', servicePort: 3000 },
-    ],
-    services: ['tenant-a-svc', 'tenant-b-svc', 'admin-svc', 'landing-svc', 'monitoring-svc'],
+    services: ['tenant-maju-svc', 'tenant-jaya-svc', 'admin-svc', 'landing-svc', 'monitoring-svc'],
     defaultBackend: 'landing-svc',
+    defaultExplanation: 'Default backend mengarah ke landing-svc. Jika ada yang mengakses subdomain yang tidak terdaftar (misal test.cloudboard.io), mereka akan melihat landing page "Daftar untuk mulai" alih-alih error 404. Ini penting untuk UX dan juga bisa digunakan untuk onboarding klien baru.',
+    summary: 'Ronde ini menunjukkan host-based routing untuk multi-tenancy. Setiap tenant mendapat subdomain dan service terisolasi. Default backend menangkap request ke subdomain yang belum terdaftar, menampilkan halaman informatif alih-alih error.',
   },
   {
-    title: 'Full Stack + Default',
-    description: 'Route "app.dev/api/v1" → "api-v1-svc:8080", "app.dev/api/v2" → "api-v2-svc:8080", "app.dev/ws" → "websocket-svc:9090", "app.dev/" → "frontend-svc:80". Default backend ke "maintenance-svc".',
+    title: 'DevOps Internal Tools',
+    context: 'Tim DevOps di perusahaanmu punya beberapa tools internal yang diakses lewat domain "devtools.internal": Grafana untuk monitoring (/grafana), Kibana untuk log analysis (/logs), dan ArgoCD untuk GitOps (/argocd). Semua harus bisa diakses dari satu domain dengan default ke halaman portal.',
+    description: 'Atur routing untuk semua internal tools di satu domain, dengan halaman portal sebagai default.',
     rules: [
-      { host: 'app.dev', path: '/api/v1', serviceName: 'api-v1-svc', servicePort: 8080 },
-      { host: 'app.dev', path: '/api/v2', serviceName: 'api-v2-svc', servicePort: 8080 },
-      { host: 'app.dev', path: '/ws', serviceName: 'websocket-svc', servicePort: 9090 },
-      { host: 'app.dev', path: '/', serviceName: 'frontend-svc', servicePort: 80 },
+      { host: 'devtools.internal', path: '/grafana', serviceName: 'grafana-svc', servicePort: 3000, explanation: 'Grafana untuk monitoring metrics (CPU, memory, request rate) diakses di /grafana. Port 3000 adalah default port Grafana. Dengan Ingress, tim tidak perlu ingat port masing-masing tool.' },
+      { host: 'devtools.internal', path: '/logs', serviceName: 'kibana-svc', servicePort: 5601, explanation: 'Kibana untuk log analysis diakses di /logs. Port 5601 adalah default Kibana. Mengelompokkan semua tools di satu domain memudahkan manajemen TLS certificate dan access control.' },
+      { host: 'devtools.internal', path: '/argocd', serviceName: 'argocd-svc', servicePort: 8080, explanation: 'ArgoCD untuk GitOps deployment diakses di /argocd. Setiap tool jalan di port berbeda, tapi lewat Ingress semuanya bisa diakses via port 80/443 standar tanpa perlu ingat port spesifik.' },
+      { host: 'devtools.internal', path: '/', serviceName: 'portal-svc', servicePort: 80, explanation: 'Path / menampilkan portal page berisi daftar link ke semua tools. Ini jadi "homepage" untuk devtools.internal sehingga orang bisa menemukan tool yang mereka butuhkan.' },
+    ],
+    services: ['grafana-svc', 'kibana-svc', 'argocd-svc', 'portal-svc', 'jenkins-svc', 'vault-svc'],
+    summary: 'Ronde ini menunjukkan bagaimana Ingress menyederhanakan akses ke banyak internal tools. Tanpa Ingress, setiap tool perlu NodePort atau LoadBalancer sendiri. Dengan Ingress, semua diakses lewat satu domain dengan path berbeda.',
+  },
+  {
+    title: 'API Versioning + WebSocket',
+    context: 'Aplikasi "ChatApp" sedang migrasi dari API v1 ke v2. Kedua versi harus tetap jalan bersamaan selama masa transisi. Selain REST API, ChatApp juga punya WebSocket server untuk real-time chat dan frontend SPA. Jika ada request ke path yang tidak dikenal, harus ditampilkan halaman maintenance.',
+    description: 'Atur routing untuk 2 versi API, WebSocket, frontend, dan maintenance page sebagai fallback.',
+    rules: [
+      { host: 'chatapp.io', path: '/api/v1', serviceName: 'api-v1-svc', servicePort: 8080, explanation: 'API v1 masih aktif untuk backward compatibility. Klien lama yang belum update masih bisa pakai /api/v1. Service ini akan di-sunset setelah semua klien migrasi ke v2. Ingress memungkinkan kedua versi jalan bersamaan tanpa konflik.' },
+      { host: 'chatapp.io', path: '/api/v2', serviceName: 'api-v2-svc', servicePort: 8080, explanation: 'API v2 adalah versi terbaru dengan fitur baru dan performance improvement. Klien baru diarahkan ke sini. Dengan path-based versioning di Ingress, migrasi bisa dilakukan bertahap tanpa downtime.' },
+      { host: 'chatapp.io', path: '/ws', serviceName: 'websocket-svc', servicePort: 9090, explanation: 'WebSocket server di /ws menangani real-time messaging. Port 9090 karena WebSocket server biasanya jalan terpisah dari REST API. Ingress Controller (seperti nginx) perlu konfigurasi khusus untuk upgrade HTTP ke WebSocket.' },
+      { host: 'chatapp.io', path: '/', serviceName: 'frontend-svc', servicePort: 80, explanation: 'Frontend SPA (Single Page Application) di-serve dari /. Ini adalah halaman utama yang memuat JavaScript app, yang kemudian berkomunikasi dengan /api/v1, /api/v2, dan /ws di belakang layar.' },
     ],
     services: ['frontend-svc', 'api-v1-svc', 'api-v2-svc', 'websocket-svc', 'maintenance-svc', 'logging-svc'],
     defaultBackend: 'maintenance-svc',
+    defaultExplanation: 'Default backend ke maintenance-svc memastikan request ke path yang tidak ada (misalnya /api/v3 yang belum ada, atau /old-page) mendapat halaman maintenance yang informatif. Ini lebih baik daripada error 404 default nginx yang tidak user-friendly.',
+    summary: 'Ronde terakhir menggabungkan semua konsep: path-based routing, API versioning, WebSocket, dan default backend. Di production, pola ini sangat umum untuk aplikasi modern yang perlu backward compatibility sambil terus berkembang.',
   },
 ]
 
@@ -143,8 +133,6 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
   const [roundAttempts, setRoundAttempts] = useState(0)
   const [totalAttempts, setTotalAttempts] = useState(0)
   const [roundLog, setRoundLog] = useState<{ title: string; attempts: number; correct: boolean }[]>([])
-  const [animatingRequests, setAnimatingRequests] = useState<{ id: number; ruleIdx: number; correct: boolean }[]>([])
-  const animId = useRef(0)
   const startTime = useRef(0)
   const abandoned = useRef(false)
 
@@ -163,7 +151,6 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
     setDefaultSelection(null)
     setDefaultResult(null)
     setRoundAttempts(0)
-    setAnimatingRequests([])
   }
 
   const begin = useCallback(async () => {
@@ -187,11 +174,6 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
     setTotalAttempts((t) => t + 1)
 
     const allCorrect = results.every(Boolean) && defOk
-    if (allCorrect) {
-      const reqs = results.map((ok, i) => ({ id: ++animId.current, ruleIdx: i, correct: ok }))
-      setAnimatingRequests(reqs)
-      setTimeout(() => setAnimatingRequests([]), 1500)
-    }
     setPhase(allCorrect ? 'correct' : 'checking')
   }
 
@@ -207,8 +189,8 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
 
     if (roundIdx + 1 >= CHALLENGES.length) {
       const seconds = Math.round((Date.now() - startTime.current) / 1000)
-      const timeBonus = Math.max(0, 1 - seconds / 480)
-      const attemptPenalty = Math.max(0, 1 - (totalAttempts - CHALLENGES.length) * 0.04)
+      const timeBonus = Math.max(0, 1 - seconds / 420)
+      const attemptPenalty = Math.max(0, 1 - (totalAttempts - CHALLENGES.length) * 0.05)
       const score = Math.round(600 + timeBonus * 200 + attemptPenalty * 200)
       const r: IngressResult = { durationSeconds: seconds, correct: CHALLENGES.length, incorrect: 0, score, rounds: updatedLog }
       abandoned.current = true
@@ -229,24 +211,26 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
     return (
       <div className="card max-w-2xl mx-auto p-6 sm:p-8">
         <h2 className="text-xl font-semibold mb-2">Traffic Router</h2>
-        <p className="text-ink-soft mb-4">Pelajari cara kerja Kubernetes Ingress dengan mengarahkan traffic ke Service yang benar!</p>
+        <p className="text-ink-soft mb-4">Pelajari cara kerja Kubernetes Ingress lewat studi kasus nyata!</p>
         <div className="bg-canvas rounded-lg border border-line p-4 mb-6 text-sm space-y-2">
           <p className="font-medium">Cara bermain:</p>
           <ol className="list-decimal list-inside space-y-1 text-ink-soft">
-            <li>Baca skenario routing yang diminta.</li>
-            <li>Untuk setiap rule (host + path), pilih <strong>Service</strong> yang tepat dari daftar.</li>
-            <li>Klik <strong>Periksa</strong> - rule benar jadi <span className="text-ok-700 font-semibold">hijau</span>, salah jadi <span className="text-bad-700 font-semibold">merah</span>.</li>
-            <li>Ada {CHALLENGES.length} ronde dengan tingkat kesulitan meningkat.</li>
+            <li>Baca studi kasus dan kebutuhan routing-nya.</li>
+            <li>Untuk setiap rule (host + path), pilih <strong>Service</strong> yang tepat.</li>
+            <li>Klik <strong>Periksa</strong> - rule benar jadi <span className="text-ok-700 font-semibold">hijau</span>, salah jadi <span className="text-bad-700 font-semibold">merah</span> beserta penjelasannya.</li>
+            <li>Ada {CHALLENGES.length} ronde studi kasus dari dunia nyata.</li>
           </ol>
         </div>
         <div className="bg-blue-50 rounded-lg border border-blue-200 p-4 mb-6 text-sm text-blue-800">
           <p className="font-medium mb-1">Apa itu Ingress?</p>
-          <p>Ingress adalah resource Kubernetes yang mengatur akses HTTP/HTTPS dari luar cluster ke Service di dalamnya. Ingress bisa melakukan routing berdasarkan <strong>hostname</strong> dan <strong>path</strong>.</p>
+          <p>Ingress adalah resource Kubernetes yang mengatur akses HTTP/HTTPS dari luar cluster ke Service di dalamnya. Ingress melakukan routing berdasarkan <strong>hostname</strong> dan <strong>path</strong>, sehingga satu cluster bisa melayani banyak aplikasi lewat satu entry point.</p>
         </div>
         <Button onClick={begin}>Mulai</Button>
       </div>
     )
   }
+
+  const showResult = phase === 'checking' || phase === 'correct'
 
   return (
     <div className="max-w-3xl mx-auto space-y-5">
@@ -260,8 +244,15 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
         <div className="text-sm font-medium">Ronde {roundIdx + 1}/{CHALLENGES.length}: <span className="text-brand-600">{challenge.title}</span></div>
       </div>
 
-      {/* Description */}
+      {/* Context / use case */}
+      <div className="card p-4 bg-gray-50 border-gray-200">
+        <div className="text-xs font-semibold text-ink-soft mb-1.5">Studi Kasus</div>
+        <p className="text-sm text-ink">{challenge.context}</p>
+      </div>
+
+      {/* Task */}
       <div className="card p-4 bg-blue-50 border-blue-200">
+        <div className="text-xs font-semibold text-blue-600 mb-1">Tugasmu</div>
         <p className="text-sm text-blue-800">{challenge.description}</p>
       </div>
 
@@ -269,22 +260,25 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
       {phase === 'checking' && (
         <div className="card p-4 bg-warn-50 border-warn-500 flex flex-col sm:flex-row items-center gap-3 text-sm">
           <span className="font-semibold text-warn-700">Routing belum benar!</span>
-          <span className="text-ink-soft">Perbaiki rule yang salah (merah).</span>
+          <span className="text-ink-soft">Baca penjelasan di bawah, lalu perbaiki yang salah.</span>
           <Button variant="secondary" size="sm" onClick={fixAgain} className="ml-auto">Coba lagi</Button>
         </div>
       )}
       {phase === 'correct' && (
-        <div className="card p-4 bg-ok-50 border-ok-500 flex flex-col sm:flex-row items-center gap-3 text-sm">
-          <span className="font-semibold text-ok-700">Benar! Semua traffic ter-routing dengan tepat.</span>
-          <Button size="sm" onClick={nextRound} className="ml-auto">
-            {roundIdx + 1 >= CHALLENGES.length ? 'Lihat Hasil' : 'Ronde Berikutnya'}
-          </Button>
+        <div className="card p-4 bg-ok-50 border-ok-500 text-sm space-y-2">
+          <div className="flex items-center gap-3">
+            <span className="font-semibold text-ok-700">Benar! Semua traffic ter-routing dengan tepat.</span>
+            <Button size="sm" onClick={nextRound} className="ml-auto">
+              {roundIdx + 1 >= CHALLENGES.length ? 'Lihat Hasil' : 'Ronde Berikutnya'}
+            </Button>
+          </div>
+          <p className="text-ok-800/80">{challenge.summary}</p>
         </div>
       )}
 
       {/* Visual diagram */}
       <div className="card p-5 overflow-x-auto">
-        <div className="text-xs text-ink-mute font-medium mb-3">Ingress Routing Diagram</div>
+        <div className="text-xs text-ink-mute font-medium mb-3">Ingress Routing</div>
         <div className="flex items-start gap-3 min-w-[600px]">
           {/* Internet */}
           <div className="shrink-0 flex flex-col items-center gap-1">
@@ -315,60 +309,65 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
             <div className="w-6 h-0.5 bg-gray-300" />
           </div>
 
-          {/* Rules → Services */}
+          {/* Rules -> Services */}
           <div className="flex-1 space-y-2">
             {assignments.map((a, i) => {
               const result = ruleResults[i]
               const isCorrect = result === true
               const isWrong = result === false
-              const showResult = phase === 'checking' || phase === 'correct'
-              const anim = animatingRequests.find((r) => r.ruleIdx === i)
 
               return (
-                <div key={i} className={`flex items-center gap-2 rounded-lg border-2 p-2.5 transition-all
-                  ${showResult && isCorrect ? 'border-ok-500 bg-ok-50' : ''}
-                  ${showResult && isWrong ? 'border-bad-500 bg-bad-50' : ''}
-                  ${!showResult ? 'border-line bg-white' : ''}`}
-                >
-                  {/* Rule label */}
-                  <div className="shrink-0 w-40">
-                    <div className="text-xs font-mono font-semibold text-ink">{a.host}</div>
-                    <div className="text-xs font-mono text-ink-soft">{a.path}</div>
-                  </div>
+                <div key={i} className="space-y-1">
+                  <div className={`flex items-center gap-2 rounded-lg border-2 p-2.5 transition-all
+                    ${showResult && isCorrect ? 'border-ok-500 bg-ok-50' : ''}
+                    ${showResult && isWrong ? 'border-bad-500 bg-bad-50' : ''}
+                    ${!showResult ? 'border-line bg-white' : ''}`}
+                  >
+                    <div className="shrink-0 w-40">
+                      <div className="text-xs font-mono font-semibold text-ink">{a.host}</div>
+                      <div className="text-xs font-mono text-ink-soft">{a.path}</div>
+                    </div>
 
-                  {/* Arrow with animation */}
-                  <div className="shrink-0 w-10 flex items-center justify-center relative">
-                    <svg width="32" height="12" viewBox="0 0 32 12">
-                      <path d="M0 6h28" stroke={showResult && isCorrect ? '#16a34a' : showResult && isWrong ? '#dc2626' : '#d1d5db'} strokeWidth="2" />
-                      <path d="M24 2l6 4-6 4" fill={showResult && isCorrect ? '#16a34a' : showResult && isWrong ? '#dc2626' : '#d1d5db'} />
-                    </svg>
-                    {anim && (
-                      <div className="absolute left-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-ok-500 animate-ping" />
+                    <div className="shrink-0 w-10 flex items-center justify-center">
+                      <svg width="32" height="12" viewBox="0 0 32 12">
+                        <path d="M0 6h28" stroke={showResult && isCorrect ? '#16a34a' : showResult && isWrong ? '#dc2626' : '#d1d5db'} strokeWidth="2" />
+                        <path d="M24 2l6 4-6 4" fill={showResult && isCorrect ? '#16a34a' : showResult && isWrong ? '#dc2626' : '#d1d5db'} />
+                      </svg>
+                    </div>
+
+                    <select
+                      value={a.selectedService ?? ''}
+                      onChange={(e) => setService(i, e.target.value)}
+                      disabled={phase !== 'playing'}
+                      className={`flex-1 h-9 rounded-md border px-2 text-sm font-mono transition-colors
+                        ${showResult && isCorrect ? 'border-ok-500 bg-ok-100 text-ok-800' : ''}
+                        ${showResult && isWrong ? 'border-bad-500 bg-bad-100 text-bad-800' : ''}
+                        ${!showResult ? 'border-line bg-white' : ''}
+                        disabled:opacity-70`}
+                    >
+                      <option value="">- pilih service -</option>
+                      {shuffledServices.current.map((svc) => (
+                        <option key={svc} value={svc}>{svc}</option>
+                      ))}
+                    </select>
+
+                    {showResult && (
+                      <span className={`text-sm font-bold ${isCorrect ? 'text-ok-700' : 'text-bad-700'}`}>
+                        {isCorrect ? '✓' : '✗'}
+                      </span>
                     )}
                   </div>
 
-                  {/* Service select */}
-                  <select
-                    value={a.selectedService ?? ''}
-                    onChange={(e) => setService(i, e.target.value)}
-                    disabled={phase !== 'playing'}
-                    className={`flex-1 h-9 rounded-md border px-2 text-sm font-mono transition-colors
-                      ${showResult && isCorrect ? 'border-ok-500 bg-ok-100 text-ok-800' : ''}
-                      ${showResult && isWrong ? 'border-bad-500 bg-bad-100 text-bad-800' : ''}
-                      ${!showResult ? 'border-line bg-white' : ''}
-                      disabled:opacity-70`}
-                  >
-                    <option value="">— pilih service —</option>
-                    {shuffledServices.current.map((svc) => (
-                      <option key={svc} value={svc}>{svc}</option>
-                    ))}
-                  </select>
-
-                  {/* Result icon */}
-                  {showResult && (
-                    <span className={`text-sm font-bold ${isCorrect ? 'text-ok-700' : 'text-bad-700'}`}>
-                      {isCorrect ? '✓' : '✗'}
-                    </span>
+                  {/* Per-rule explanation */}
+                  {showResult && isCorrect && (
+                    <div className="ml-2 pl-3 border-l-2 border-ok-300 text-xs text-ok-800 bg-ok-50/50 rounded-r p-2">
+                      <span className="font-semibold">Benar!</span> {challenge.rules[i].explanation}
+                    </div>
+                  )}
+                  {showResult && isWrong && (
+                    <div className="ml-2 pl-3 border-l-2 border-bad-300 text-xs text-bad-800 bg-bad-50/50 rounded-r p-2">
+                      <span className="font-semibold">Salah.</span> Kamu memilih "{a.selectedService}" tapi jawaban yang benar adalah <strong>{challenge.rules[i].serviceName}</strong>. {challenge.rules[i].explanation}
+                    </div>
                   )}
                 </div>
               )
@@ -376,40 +375,54 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
 
             {/* Default backend */}
             {challenge.defaultBackend && (
-              <div className={`flex items-center gap-2 rounded-lg border-2 border-dashed p-2.5 transition-all
-                ${defaultResult === true ? 'border-ok-500 bg-ok-50' : ''}
-                ${defaultResult === false ? 'border-bad-500 bg-bad-50' : ''}
-                ${defaultResult === null ? 'border-gray-300 bg-gray-50' : ''}`}
-              >
-                <div className="shrink-0 w-40">
-                  <div className="text-xs font-semibold text-ink-soft">Default Backend</div>
-                  <div className="text-xs text-ink-mute">(traffic tak cocok)</div>
-                </div>
-                <div className="shrink-0 w-10 flex items-center justify-center">
-                  <svg width="32" height="12" viewBox="0 0 32 12">
-                    <path d="M0 6h28" stroke="#d1d5db" strokeWidth="2" strokeDasharray="4 3" />
-                    <path d="M24 2l6 4-6 4" fill="#d1d5db" />
-                  </svg>
-                </div>
-                <select
-                  value={defaultSelection ?? ''}
-                  onChange={(e) => setDefaultSelection(e.target.value)}
-                  disabled={phase !== 'playing'}
-                  className={`flex-1 h-9 rounded-md border px-2 text-sm font-mono
-                    ${defaultResult === true ? 'border-ok-500 bg-ok-100' : ''}
-                    ${defaultResult === false ? 'border-bad-500 bg-bad-100' : ''}
-                    ${defaultResult === null ? 'border-line bg-white' : ''}
-                    disabled:opacity-70`}
+              <div className="space-y-1">
+                <div className={`flex items-center gap-2 rounded-lg border-2 border-dashed p-2.5 transition-all
+                  ${defaultResult === true ? 'border-ok-500 bg-ok-50' : ''}
+                  ${defaultResult === false ? 'border-bad-500 bg-bad-50' : ''}
+                  ${defaultResult === null ? 'border-gray-300 bg-gray-50' : ''}`}
                 >
-                  <option value="">— pilih service —</option>
-                  {shuffledServices.current.map((svc) => (
-                    <option key={svc} value={svc}>{svc}</option>
-                  ))}
-                </select>
-                {defaultResult !== null && (
-                  <span className={`text-sm font-bold ${defaultResult ? 'text-ok-700' : 'text-bad-700'}`}>
-                    {defaultResult ? '✓' : '✗'}
-                  </span>
+                  <div className="shrink-0 w-40">
+                    <div className="text-xs font-semibold text-ink-soft">Default Backend</div>
+                    <div className="text-xs text-ink-mute">(traffic tak cocok)</div>
+                  </div>
+                  <div className="shrink-0 w-10 flex items-center justify-center">
+                    <svg width="32" height="12" viewBox="0 0 32 12">
+                      <path d="M0 6h28" stroke="#d1d5db" strokeWidth="2" strokeDasharray="4 3" />
+                      <path d="M24 2l6 4-6 4" fill="#d1d5db" />
+                    </svg>
+                  </div>
+                  <select
+                    value={defaultSelection ?? ''}
+                    onChange={(e) => setDefaultSelection(e.target.value)}
+                    disabled={phase !== 'playing'}
+                    className={`flex-1 h-9 rounded-md border px-2 text-sm font-mono
+                      ${defaultResult === true ? 'border-ok-500 bg-ok-100' : ''}
+                      ${defaultResult === false ? 'border-bad-500 bg-bad-100' : ''}
+                      ${defaultResult === null ? 'border-line bg-white' : ''}
+                      disabled:opacity-70`}
+                  >
+                    <option value="">- pilih service -</option>
+                    {shuffledServices.current.map((svc) => (
+                      <option key={svc} value={svc}>{svc}</option>
+                    ))}
+                  </select>
+                  {defaultResult !== null && (
+                    <span className={`text-sm font-bold ${defaultResult ? 'text-ok-700' : 'text-bad-700'}`}>
+                      {defaultResult ? '✓' : '✗'}
+                    </span>
+                  )}
+                </div>
+
+                {/* Default backend explanation */}
+                {defaultResult === true && challenge.defaultExplanation && (
+                  <div className="ml-2 pl-3 border-l-2 border-ok-300 text-xs text-ok-800 bg-ok-50/50 rounded-r p-2">
+                    <span className="font-semibold">Benar!</span> {challenge.defaultExplanation}
+                  </div>
+                )}
+                {defaultResult === false && (
+                  <div className="ml-2 pl-3 border-l-2 border-bad-300 text-xs text-bad-800 bg-bad-50/50 rounded-r p-2">
+                    <span className="font-semibold">Salah.</span> Kamu memilih "{defaultSelection}" tapi jawaban yang benar adalah <strong>{challenge.defaultBackend}</strong>. {challenge.defaultExplanation}
+                  </div>
                 )}
               </div>
             )}
@@ -417,26 +430,25 @@ export function TrafficRouter({ onStart, onComplete, onAbandon }: Props) {
         </div>
       </div>
 
-      {/* Default backend explanation */}
-      {challenge.defaultBackend && (
+      {/* Default backend info card */}
+      {challenge.defaultBackend && !showResult && (
         <div className="card p-4 bg-amber-50 border-amber-200 text-sm space-y-2">
           <p className="font-semibold text-amber-800">Apa itu Default Backend?</p>
           <p className="text-amber-700">
             <strong>Default Backend</strong> adalah Service cadangan yang menangani <em>semua request yang tidak cocok</em> dengan rule manapun.
-            Misalnya, jika ada request ke host atau path yang tidak terdaftar di Ingress rules, traffic tersebut akan diarahkan ke default backend.
-          </p>
-          <p className="text-amber-700">
-            <strong>Kenapa harus ada?</strong> Tanpa default backend, request yang tidak cocok akan mendapat error <code className="bg-amber-100 px-1 rounded">404</code> langsung dari Ingress Controller.
-            Dengan default backend, kamu bisa menampilkan halaman custom (misal: halaman maintenance, landing page, atau pesan error yang informatif) - sehingga user experience tetap terjaga.
+            Tanpa default backend, request yang tidak cocok akan mendapat error <code className="bg-amber-100 px-1 rounded">404</code> mentah dari Ingress Controller.
+            Dengan default backend, kamu bisa menampilkan halaman yang lebih informatif.
           </p>
         </div>
       )}
 
       {/* Hint card */}
-      <div className="card p-3 bg-canvas text-xs text-ink-mute">
-        <span className="font-medium text-ink-soft">Ingat: </span>
-        Ingress matching dilakukan berdasarkan <code className="bg-black/5 px-1 rounded">host</code> + <code className="bg-black/5 px-1 rounded">path</code>. Path yang lebih spesifik (/api/v1) diprioritaskan sebelum path umum (/). Jika tidak ada rule yang cocok, traffic akan jatuh ke <strong>default backend</strong> (jika ada).
-      </div>
+      {!showResult && (
+        <div className="card p-3 bg-canvas text-xs text-ink-mute">
+          <span className="font-medium text-ink-soft">Ingat: </span>
+          Ingress mencocokkan path paling spesifik lebih dulu (/api/v1 sebelum /api, lalu /). Host yang berbeda akan diarahkan ke service berbeda meskipun path-nya sama.
+        </div>
+      )}
 
       {/* Check button */}
       {phase === 'playing' && (
