@@ -28,7 +28,7 @@ const CHALLENGES: IngressChallenge[] = [
   {
     title: 'Tanpa Ingress',
     isPreIngress: true,
-    context: 'Kamu baru deploy 3 aplikasi di Kubernetes: frontend (port 80), API (port 8080), dan admin panel (port 3000). Semuanya sudah jalan sebagai ClusterIP Service. Tapi masalahnya, ClusterIP hanya bisa diakses dari dalam cluster. Bagaimana caranya user dari luar bisa mengakses ketiga aplikasi ini?',
+    context: 'Kamu baru deploy 3 aplikasi di Kubernetes: frontend (port 80), API (port 8080), dan admin (port 3000). Semuanya sudah jalan sebagai ClusterIP Service. Tapi masalahnya, ClusterIP hanya bisa diakses dari dalam cluster. Bagaimana caranya user dari luar bisa mengakses ketiga aplikasi ini?',
     description: 'Pilih cara yang paling tepat untuk mengekspos 3 aplikasi ke luar cluster.',
     preIngressQuestion: {
       question: 'Tanpa Ingress, bagaimana kamu mengekspos 3 aplikasi ini ke internet?',
@@ -82,19 +82,18 @@ const CHALLENGES: IngressChallenge[] = [
     summary: 'Ronde ini menunjukkan host-based routing untuk multi-tenancy. Setiap tenant mendapat subdomain dan service terisolasi. Default backend menangkap request ke subdomain yang belum terdaftar, menampilkan halaman informatif alih-alih error.',
   },
   {
-    title: 'API Versioning + WebSocket',
-    context: 'Aplikasi "ChatApp" sedang migrasi dari API v1 ke v2. Kedua versi harus tetap jalan bersamaan selama masa transisi. Selain REST API, ChatApp juga punya WebSocket server untuk real-time chat dan frontend SPA. Jika ada request ke path yang tidak dikenal, harus ditampilkan halaman maintenance.',
-    description: 'Atur routing untuk 2 versi API, WebSocket, frontend, dan maintenance page sebagai fallback.',
+    title: 'Sekolah Online',
+    context: 'Platform belajar online "KelasKu" punya 2 subdomain: "siswa.kelasku.id" untuk halaman belajar siswa dan "guru.kelasku.id" untuk dashboard guru mengelola materi. Selain itu, ada API di "siswa.kelasku.id/api" untuk mengambil data kursus. Jika ada yang mengakses subdomain lain, tampilkan halaman pendaftaran.',
+    description: 'Atur routing untuk platform belajar dengan 2 subdomain, API, dan halaman pendaftaran sebagai default.',
     rules: [
-      { host: 'chatapp.io', path: '/api/v1', serviceName: 'api-v1-svc', servicePort: 8080, explanation: 'API v1 masih aktif untuk backward compatibility. Klien lama yang belum update masih bisa pakai /api/v1. Service ini akan di-sunset setelah semua klien migrasi ke v2. Ingress memungkinkan kedua versi jalan bersamaan tanpa konflik.' },
-      { host: 'chatapp.io', path: '/api/v2', serviceName: 'api-v2-svc', servicePort: 8080, explanation: 'API v2 adalah versi terbaru dengan fitur baru dan performance improvement. Klien baru diarahkan ke sini. Dengan path-based versioning di Ingress, migrasi bisa dilakukan bertahap tanpa downtime.' },
-      { host: 'chatapp.io', path: '/ws', serviceName: 'websocket-svc', servicePort: 9090, explanation: 'WebSocket server di /ws menangani real-time messaging. Port 9090 karena WebSocket server biasanya jalan terpisah dari REST API. Ingress Controller (seperti nginx) perlu konfigurasi khusus untuk upgrade HTTP ke WebSocket.' },
-      { host: 'chatapp.io', path: '/', serviceName: 'frontend-svc', servicePort: 80, explanation: 'Frontend SPA (Single Page Application) di-serve dari /. Ini adalah halaman utama yang memuat JavaScript app, yang kemudian berkomunikasi dengan /api/v1, /api/v2, dan /ws di belakang layar.' },
+      { host: 'siswa.kelasku.id', path: '/api', serviceName: 'api-svc', servicePort: 8080, explanation: 'Path /api di subdomain siswa mengarah ke api-svc yang menyediakan data kursus, progress belajar, dan quiz. Dipisah dari frontend agar bisa di-scale sendiri saat banyak siswa mengakses bersamaan.' },
+      { host: 'siswa.kelasku.id', path: '/', serviceName: 'siswa-svc', servicePort: 80, explanation: 'Path / di siswa.kelasku.id menampilkan halaman belajar siswa. Ini gabungan host-based (subdomain siswa) dan path-based routing (/ untuk frontend, /api untuk backend) di satu Ingress.' },
+      { host: 'guru.kelasku.id', path: '/', serviceName: 'guru-svc', servicePort: 80, explanation: 'Subdomain guru.kelasku.id mengarah ke guru-svc yang terpisah. Memisahkan guru dan siswa lewat subdomain memudahkan pengaturan akses: misalnya hanya IP sekolah yang bisa akses guru.kelasku.id.' },
     ],
-    services: ['frontend-svc', 'api-v1-svc', 'api-v2-svc', 'websocket-svc', 'maintenance-svc', 'logging-svc'],
-    defaultBackend: 'maintenance-svc',
-    defaultExplanation: 'Default backend ke maintenance-svc memastikan request ke path yang tidak ada (misalnya /api/v3 yang belum ada, atau /old-page) mendapat halaman maintenance yang informatif. Ini lebih baik daripada error 404 default nginx yang tidak user-friendly.',
-    summary: 'Ronde terakhir menggabungkan semua konsep: path-based routing, API versioning, WebSocket, dan default backend. Di production, pola ini sangat umum untuk aplikasi modern yang perlu backward compatibility sambil terus berkembang.',
+    services: ['siswa-svc', 'guru-svc', 'api-svc', 'daftar-svc', 'db-svc'],
+    defaultBackend: 'daftar-svc',
+    defaultExplanation: 'Default backend ke daftar-svc menampilkan halaman pendaftaran untuk siapa pun yang mengakses subdomain yang belum terdaftar (misal: orangtua.kelasku.id). Daripada error 404, mereka langsung lihat halaman "Daftar sekarang!" yang lebih ramah.',
+    summary: 'Ronde terakhir menggabungkan host-based routing (siswa vs guru) dan path-based routing (/api vs /) di satu Ingress, plus default backend. Ini menunjukkan bahwa Ingress bisa handle berbagai pola routing sekaligus dalam satu konfigurasi.',
   },
 ]
 
