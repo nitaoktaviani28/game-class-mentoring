@@ -29,6 +29,9 @@ async function syncContent() {
   await q('CREATE TABLE IF NOT EXISTS app_meta (k VARCHAR(50) PRIMARY KEY, v VARCHAR(50) NOT NULL)')
   const [row] = await q("SELECT v FROM app_meta WHERE k = 'content_version'")
   if (row && Number(row.v) >= CONTENT_VERSION) return
+  const [typeCol] = await q("SHOW COLUMNS FROM games LIKE 'type'")
+  if (typeCol && !typeCol.Type.includes('traffic_router'))
+    await q("ALTER TABLE games MODIFY COLUMN type ENUM('memory_match','whats_missing','odd_one_out','bingo','scenario_cards','cluster_builder','yaml_builder','traffic_router','deploy_commander') NOT NULL")
   const cols = await q("SHOW COLUMNS FROM questions LIKE 'level'")
   if (!cols.length) await q("ALTER TABLE questions ADD COLUMN level VARCHAR(20) NOT NULL DEFAULT 'sesi1'")
   await q('UPDATE topics SET name = ?, description = ? WHERE slug = ?', [TOPIC.name, TOPIC.description, TOPIC.slug])
