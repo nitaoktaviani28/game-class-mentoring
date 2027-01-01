@@ -11,5 +11,5 @@ export const initials = (name: string, email = '') =>
 
 export const levelLabel = (l: string) => ({ Beginner: 'Pemula', Intermediate: 'Menengah', Advanced: 'Lanjutan' } as Record<string, string>)[l] ?? l
 export const statusLabel = (s: string) => ({ completed: 'selesai', in_progress: 'berlangsung', abandoned: 'ditinggalkan' } as Record<string, string>)[s] ?? s
-export const typeLabel = (t: string) => ({ memory_match: 'Kartu Pasangan', whats_missing: 'Apa yang Hilang?', odd_one_out: 'Cari yang Beda', bingo: 'Bingo', scenario_cards: 'Kartu Skenario' } as Record<string, string>)[t] ?? t
+export const typeLabel = (t: string) => ({ memory_match: 'Kartu Pasangan', whats_missing: 'Apa yang Hilang?', odd_one_out: 'Cari yang Beda', bingo: 'Bingo', scenario_cards: 'Kartu Skenario', cluster_builder: 'Cluster Builder', yaml_builder: 'YAML Builder', traffic_router: 'Traffic Router', deploy_commander: 'Deploy Commander' } as Record<string, string>)[t] ?? t
 export const diffLabel = (d: string | null | undefined) => (d ? ({ sesi1: '–', sesi2: '–', easy: 'Mudah', medium: 'Sedang', hard: 'Sulit' } as Record<string, string>)[d] ?? d : '–')

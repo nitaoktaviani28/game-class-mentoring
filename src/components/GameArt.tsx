@@ -135,6 +135,60 @@ function Yaml() {
   )
 }
 
+function IngressArt() {
+  return (
+    <>
+      {/* Internet globe */}
+      <circle cx="30" cy="70" r="18" fill="#DBEAFE" stroke="#3B82F6" strokeWidth="2" />
+      <text x="30" y="74" textAnchor="middle" fontSize="8" fontWeight="700" fill="#3B82F6">WWW</text>
+      {/* Arrow to Ingress */}
+      <path d="M50 70h20" stroke="#3B82F6" strokeWidth="2" markerEnd="url(#iarr)" />
+      {/* Ingress box */}
+      <rect x="74" y="50" width="50" height="40" rx="6" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="2" />
+      <text x="99" y="66" textAnchor="middle" fontSize="6" fontWeight="700" fill="#D97706">Ingress</text>
+      <text x="99" y="78" textAnchor="middle" fontSize="5" fill="#92400E">Controller</text>
+      {/* Arrows to services */}
+      <path d="M124 58l20-16" stroke={BRAND} strokeWidth="1.5" markerEnd="url(#iarr2)" />
+      <path d="M124 70h20" stroke={BRAND} strokeWidth="1.5" markerEnd="url(#iarr2)" />
+      <path d="M124 82l20 16" stroke={BRAND} strokeWidth="1.5" markerEnd="url(#iarr2)" />
+      {/* Services */}
+      {[{ y: 32, l: 'api-svc' }, { y: 62, l: 'web-svc' }, { y: 92, l: 'db-svc' }].map((s) => (
+        <g key={s.l}><rect x="148" y={s.y} width="60" height="18" rx="4" fill={BRAND_BG} stroke={BRAND} strokeWidth="1.5" /><text x="178" y={s.y + 12} textAnchor="middle" fontSize="6" fill={INK}>{s.l}</text></g>
+      ))}
+      <defs>
+        <marker id="iarr" viewBox="0 0 6 6" refX="6" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0l6 3-6 3z" fill="#3B82F6" /></marker>
+        <marker id="iarr2" viewBox="0 0 6 6" refX="6" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0l6 3-6 3z" fill={BRAND} /></marker>
+      </defs>
+    </>
+  )
+}
+
+function DeployArt() {
+  const blue = '#3B82F6', green = '#10B981'
+  return (
+    <>
+      {/* v1 pods (blue) */}
+      {[20, 56, 92].map((x) => (
+        <g key={x}><rect x={x} y="24" width="30" height="30" rx="6" fill="#DBEAFE" stroke={blue} strokeWidth="2" /><text x={x + 15} y="43" textAnchor="middle" fontSize="9" fontWeight="700" fill={blue}>v1</text></g>
+      ))}
+      {/* Arrow */}
+      <path d="M75 62v12" stroke={INK} strokeWidth="2" strokeDasharray="3 3" markerEnd="url(#darr)" />
+      {/* v2 pods (green) */}
+      {[20, 56, 92].map((x, i) => (
+        <g key={x}><rect x={x} y={82} width="30" height="30" rx="6" fill={i < 2 ? '#D1FAE5' : '#fff'} stroke={i < 2 ? green : '#D1D5DB'} strokeWidth="2" strokeDasharray={i < 2 ? '0' : '4 3'} /><text x={x + 15} y={101} textAnchor="middle" fontSize="9" fontWeight="700" fill={i < 2 ? green : '#D1D5DB'}>{i < 2 ? 'v2' : '?'}</text></g>
+      ))}
+      {/* Traffic indicator */}
+      <rect x="148" y="30" width="72" height="22" rx="5" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="1.5" />
+      <text x="184" y="44" textAnchor="middle" fontSize="6" fontWeight="700" fill="#D97706">Rolling Update</text>
+      <rect x="148" y="60" width="72" height="22" rx="5" fill="#D1FAE5" stroke={green} strokeWidth="1.5" />
+      <text x="184" y="74" textAnchor="middle" fontSize="6" fontWeight="700" fill="#047857">Blue/Green</text>
+      <rect x="148" y="90" width="72" height="22" rx="5" fill="#FEE2E2" stroke="#EF4444" strokeWidth="1.5" />
+      <text x="184" y="104" textAnchor="middle" fontSize="6" fontWeight="700" fill="#DC2626">Canary</text>
+      <defs><marker id="darr" viewBox="0 0 6 6" refX="3" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0l3 6 3-6z" fill={INK} /></marker></defs>
+    </>
+  )
+}
+
 const ART: Record<GameType, { bg: string; el: () => React.ReactElement }> = {
   memory_match: { bg: '#EEFBF4', el: Memory },
   whats_missing: { bg: '#F4F0FB', el: Missing },
@@ -143,6 +197,8 @@ const ART: Record<GameType, { bg: string; el: () => React.ReactElement }> = {
   scenario_cards: { bg: '#F1F0EC', el: Scenario },
   cluster_builder: { bg: '#EEF4FF', el: Cluster },
   yaml_builder: { bg: '#1e293b', el: Yaml },
+  traffic_router: { bg: '#FFF7ED', el: IngressArt },
+  deploy_commander: { bg: '#F0FDF4', el: DeployArt },
 }
 
 export function GameArt({ type, className = '' }: { type: GameType; className?: string }) {

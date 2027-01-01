@@ -7,11 +7,11 @@ import type { Game, GameLevel, GameStatus, GameType, MemoryDifficulty, MemoryPai
 import { useAsync } from '../../lib/useAsync'
 
 const TYPES: [GameType, string][] = [
-  ['memory_match', 'Kartu Pasangan'], ['whats_missing', 'Apa yang Hilang?'], ['odd_one_out', 'Cari yang Beda'], ['bingo', 'Bingo'], ['scenario_cards', 'Kartu Skenario'], ['cluster_builder', 'Cluster Builder'], ['yaml_builder', 'YAML Builder'],
+  ['memory_match', 'Kartu Pasangan'], ['whats_missing', 'Apa yang Hilang?'], ['odd_one_out', 'Cari yang Beda'], ['bingo', 'Bingo'], ['scenario_cards', 'Kartu Skenario'], ['cluster_builder', 'Cluster Builder'], ['yaml_builder', 'YAML Builder'], ['traffic_router', 'Traffic Router (Ingress)'], ['deploy_commander', 'Deploy Commander'],
 ]
 type Pools = Record<MemoryDifficulty, MemoryPair[]>
 const readPools = (c: Game['config']): Pools => ({ sesi1: c.levels?.sesi1?.pairs ?? [], sesi2: c.levels?.sesi2?.pairs ?? [] })
-const PLAYABLE: GameType[] = ['memory_match', 'whats_missing', 'bingo', 'scenario_cards', 'cluster_builder', 'yaml_builder']
+const PLAYABLE: GameType[] = ['memory_match', 'whats_missing', 'bingo', 'scenario_cards', 'cluster_builder', 'yaml_builder', 'traffic_router', 'deploy_commander']
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 export default function GameEditor() {
